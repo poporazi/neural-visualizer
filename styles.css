@@ -12,3 +12,5 @@
 
 .app-footer{gap:20px;font-size:10px;line-height:1.6}.footer-project,.footer-author{display:flex;flex-direction:column;gap:3px}.footer-title{color:#748094;font-weight:600}.footer-author{text-align:right}
 @media(max-width:560px){.app-footer{flex-direction:column;gap:14px}.footer-author{text-align:left}}
+
+.control-field[hidden]{display:none}

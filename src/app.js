@@ -10,12 +10,10 @@ const thresholdInput = $('#thresholdInput');
 const thresholdSlider = $('#thresholdSlider');
 const weightedControls = $('#weightedControls');
 const weightInputs = $('#weightInputs');
-const biasEnabled = $('#biasEnabled');
 const biasInput = $('#biasInput');
 const biasSlider = $('#biasSlider');
 let mode = 'lab1';
 let weightValues = [1, 1];
-let biasValue = 0;
 let presetVariant = 0;
 let selectedIndex = 0;
 let latestExperiment = null;
@@ -45,12 +43,12 @@ function syncThresholdRange() {
 
 function readSettings() {
   const n = Number(countSelect.value);
-  const threshold = parseFiniteNumber(thresholdInput.value, 'Порог θ');
+  const threshold = mode === 'lab2' ? 0 : parseFiniteNumber(thresholdInput.value, 'Порог θ');
   let weights = Array(n).fill(1);
   let bias = 0;
   if (mode === 'lab2') {
     weights = Array.from({ length: n }, (_, index) => parseFiniteNumber(weightValues[index] ?? 1, `Вес w${index + 1}`));
-    if (biasEnabled.checked) bias = parseFiniteNumber(biasInput.value, 'Вес bias');
+    bias = parseFiniteNumber(biasInput.value, 'Смещение BIAS');
   }
   return { inputCount: n, functionId: functionSelect.value, threshold, weights, bias, mode };
 }
@@ -63,7 +61,9 @@ function updateRange(experiment) {
       : '0 < θ ≤ 1';
   } else if (experiment.validation.range && experiment.validation.range.lower < experiment.validation.range.upper) {
     const { lower, upper } = experiment.validation.range;
-    range.textContent = `(${formatNumber(lower)}; ${formatNumber(upper)}]`;
+    // Shift the threshold interval back to the unshifted scores and negate its bounds.
+    const { bias } = experiment.neuron;
+    range.textContent = `${formatNumber(bias - upper)} ≤ b < ${formatNumber(bias - lower)}`;
   } else {
     range.textContent = 'разделение невозможно';
   }
@@ -121,11 +121,12 @@ function renderSteps(experiment) {
   $('#selectedLabel').textContent = `Строка ${row.index + 1}`;
   const threshold = experiment.neuron.threshold;
   const inputText = row.inputs.map((value, index) => `x${subscript(index + 1)}=${value}`).join(', ');
-  const compare = `${formatNumber(row.sum)} ${row.sum >= threshold ? '≥' : '<'} θ (${formatNumber(threshold)})`;
+  const limit = experiment.mode === 'lab2' ? '0' : `θ (${formatNumber(threshold)})`;
+  const compare = `${formatNumber(row.sum)} ${row.output ? '≥' : '<'} ${limit}`;
   const steps = [
     ['Входы', inputText],
     ['Сумма S', `${experiment.mode === 'lab2' ? 'Σ(wᵢxᵢ) + b' : 'Σxᵢ'} = ${formatNumber(row.sum)}`],
-    ['Сравнение S и θ', compare],
+    ['Сравнение', compare],
     ['Выход нейрона y', String(row.output)],
     ['Эталон', `${experiment.function.id} = ${row.expected} · ${row.matches ? 'совпадает' : 'не совпадает'}`],
   ];
@@ -137,7 +138,7 @@ function updateFormula(experiment) {
   if (mode === 'lab1') $('#sumFormula').textContent = `S = ${Array.from({ length: n }, (_, i) => `x${subscript(i + 1)}`).join(' + ')}`;
   else {
     const terms = experiment.neuron.weights.map((weight, i) => `${formatNumber(weight)}·x${subscript(i + 1)}`);
-    if (experiment.neuron.bias !== 0 || biasEnabled.checked) terms.unshift(`${formatNumber(experiment.neuron.bias)}·1`);
+    terms.unshift(`${formatNumber(experiment.neuron.bias)}·1`);
     $('#sumFormula').textContent = `S = ${terms.join(' + ')}`;
   }
 }
@@ -154,9 +155,9 @@ function renderDiagram(experiment) {
     const label = `x${subscript(index + 1)}`;
     return `<circle cx="35" cy="${y}" r="12" fill="#eff1ff" stroke="#dce2ff"/><text x="35" y="${y + 3}" text-anchor="middle" class="diagram-bit">${bit}</text><text x="5" y="${y + 3}" class="diagram-label">${label}</text><text x="97" y="${(y + 74) / 2 - 2}" class="diagram-weight">w=${formatNumber(experiment.neuron.weights[index])}</text>`;
   }).join('');
-  const biasNode = experiment.neuron.bias !== 0 || (mode === 'lab2' && biasEnabled.checked)
+  const biasNode = experiment.mode === 'lab2'
     ? `<path d="M 133 128 C 146 128, 148 88, 163 78" fill="none" stroke="#c8d0df" stroke-width="1.5"/><circle cx="124" cy="128" r="8" fill="#eff1ff" stroke="#dce2ff"/><text x="124" y="131" text-anchor="middle" class="diagram-bit">1</text><text x="137" y="141" class="diagram-weight">x₀ · w₀=${formatNumber(experiment.neuron.bias)}</text>` : '';
-  const svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Входы, веса, сумматор, активация с порогом и выход нейрона"><g>${pathLines}${inputNodes}${biasNode}</g><circle cx="174" cy="74" r="14" fill="#fff" stroke="#9eabc0" stroke-width="1.5"/><text x="174" y="78" text-anchor="middle" class="diagram-sum">Σ</text><path d="M 188 74 H 218" stroke="#aab5c7" stroke-width="1.5"/><rect x="218" y="47" width="139" height="54" rx="10" fill="#f6f7fb" stroke="#e4e8f0"/><text x="287" y="68" text-anchor="middle" class="diagram-label">Threshold</text><text x="287" y="85" text-anchor="middle" class="diagram-weight">θ = ${formatNumber(experiment.neuron.threshold)}</text><path d="M 357 74 H 390" stroke="#aab5c7" stroke-width="1.5"/><circle cx="409" cy="74" r="15" fill="${chosen.output ? '#526cf5' : '#fff'}" stroke="#526cf5" stroke-width="1.5"/><text x="409" y="78" text-anchor="middle" class="diagram-output" fill="${chosen.output ? '#fff' : '#526cf5'}">${chosen.output}</text><text x="431" y="78" class="diagram-label">y</text></svg>`;
+  const svg = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Входы, веса, сумматор, активация с порогом и выход нейрона"><g>${pathLines}${inputNodes}${biasNode}</g><circle cx="174" cy="74" r="14" fill="#fff" stroke="#9eabc0" stroke-width="1.5"/><text x="174" y="78" text-anchor="middle" class="diagram-sum">Σ</text><path d="M 188 74 H 218" stroke="#aab5c7" stroke-width="1.5"/><rect x="218" y="47" width="139" height="54" rx="10" fill="#f6f7fb" stroke="#e4e8f0"/><text x="287" y="68" text-anchor="middle" class="diagram-label">Активация</text><text x="287" y="85" text-anchor="middle" class="diagram-weight">${experiment.mode === 'lab2' ? 'S ≥ 0' : `θ = ${formatNumber(experiment.neuron.threshold)}`}</text><path d="M 357 74 H 390" stroke="#aab5c7" stroke-width="1.5"/><circle cx="409" cy="74" r="15" fill="${chosen.output ? '#526cf5' : '#fff'}" stroke="#526cf5" stroke-width="1.5"/><text x="409" y="78" text-anchor="middle" class="diagram-output" fill="${chosen.output ? '#fff' : '#526cf5'}">${chosen.output}</text><text x="431" y="78" class="diagram-label">y</text></svg>`;
   $('#neuronDiagram').innerHTML = svg;
 }
 
@@ -192,8 +193,8 @@ function render2DChart(experiment) {
     : `Срез при x₃…xₙ = ${fixed.length ? fixed.map((v) => v).join(', ') : '—'}. Это срез многомерной границы, не вся гиперплоскость. Метка: y / эталон.`;
   const noArea = experiment.neuron.threshold < experiment.geometry.minScore || experiment.neuron.threshold > experiment.geometry.maxScore;
   const noSlice = !degenerate && intersections.length < 2;
-  showChartNotice(degenerate ? 'Вся показанная область лежит на границе S = θ.' : noArea ? `θ = ${formatNumber(experiment.neuron.threshold)} вне диапазона сумм [${formatNumber(experiment.geometry.minScore)}, ${formatNumber(experiment.geometry.maxScore)}]. Входные точки всё равно классифицированы.` : noSlice ? 'Граница не пересекает показанный срез; штриховая рамка отмечает квадрат бинарных значений 0…1. Таблица продолжает показывать классификацию.' : '');
-  $('#chartCanvas').innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><rect x="${left}" y="${top}" width="${size}" height="${size}" fill="#fcfcfe" stroke="#dce2eb"/>${region}${grid}${boundary}${degenerateBoundary}${points}<text x="${(x(0) + x(1)) / 2}" y="${top + size + 31}" text-anchor="middle" class="axis-label">x₁</text><text x="${left - 34}" y="${(y(0) + y(1)) / 2}" text-anchor="middle" class="axis-label" transform="rotate(-90 ${left - 34} ${(y(0) + y(1)) / 2})">x₂</text><text x="${left - 13}" y="${y(0) + 4}" class="tick-label">0</text><text x="${left - 13}" y="${y(1) + 4}" class="tick-label">1</text><text x="${x(0) - 3}" y="${top + size + 17}" class="tick-label">0</text><text x="${x(1) - 3}" y="${top + size + 17}" class="tick-label">1</text><line x1="390" y1="75" x2="423" y2="75" stroke="#e58b42" stroke-width="2.4"/><text x="432" y="79" class="legend-label">граница S = θ</text><circle cx="406" cy="108" r="6" fill="#526cf5"/><text x="432" y="112" class="legend-label">y нейрона = 1</text><circle cx="406" cy="139" r="6" fill="#fff" stroke="#526cf5" stroke-width="2"/><text x="432" y="143" class="legend-label">y нейрона = 0</text><circle cx="406" cy="170" r="9" fill="none" stroke="#dc8b35" stroke-width="1.7" stroke-dasharray="3 2"/><text x="432" y="174" class="legend-label">эталон отличается</text></svg>`;
+  showChartNotice(degenerate ? 'Вся показанная область лежит на границе решения.' : noArea ? `Граница S = ${formatNumber(experiment.neuron.threshold)} вне диапазона сумм [${formatNumber(experiment.geometry.minScore)}, ${formatNumber(experiment.geometry.maxScore)}]. Входные точки всё равно классифицированы.` : noSlice ? 'Граница не пересекает показанный срез; штриховая рамка отмечает квадрат бинарных значений 0…1. Таблица продолжает показывать классификацию.' : '');
+  $('#chartCanvas').innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><rect x="${left}" y="${top}" width="${size}" height="${size}" fill="#fcfcfe" stroke="#dce2eb"/>${region}${grid}${boundary}${degenerateBoundary}${points}<text x="${(x(0) + x(1)) / 2}" y="${top + size + 31}" text-anchor="middle" class="axis-label">x₁</text><text x="${left - 34}" y="${(y(0) + y(1)) / 2}" text-anchor="middle" class="axis-label" transform="rotate(-90 ${left - 34} ${(y(0) + y(1)) / 2})">x₂</text><text x="${left - 13}" y="${y(0) + 4}" class="tick-label">0</text><text x="${left - 13}" y="${y(1) + 4}" class="tick-label">1</text><text x="${x(0) - 3}" y="${top + size + 17}" class="tick-label">0</text><text x="${x(1) - 3}" y="${top + size + 17}" class="tick-label">1</text><line x1="390" y1="75" x2="423" y2="75" stroke="#e58b42" stroke-width="2.4"/><text x="432" y="79" class="legend-label">граница S = ${experiment.mode === 'lab2' ? '0' : 'θ'}</text><circle cx="406" cy="108" r="6" fill="#526cf5"/><text x="432" y="112" class="legend-label">y нейрона = 1</text><circle cx="406" cy="139" r="6" fill="#fff" stroke="#526cf5" stroke-width="2"/><text x="432" y="143" class="legend-label">y нейрона = 0</text><circle cx="406" cy="170" r="9" fill="none" stroke="#dc8b35" stroke-width="1.7" stroke-dasharray="3 2"/><text x="432" y="174" class="legend-label">эталон отличается</text></svg>`;
 }
 
 function render3DChart(experiment) {
@@ -219,10 +220,10 @@ function render3DChart(experiment) {
   const plane = unique.length >= 3 ? `<polygon points="${unique.map(project).map((p) => p.join(',')).join(' ')}" fill="#e89b55" fill-opacity=".25" stroke="#de8740" stroke-width="2"/>` : unique.length === 2 ? `<line x1="${project(unique[0])[0]}" y1="${project(unique[0])[1]}" x2="${project(unique[1])[0]}" y2="${project(unique[1])[1]}" stroke="#de8740" stroke-width="2.5"/>` : '';
   const points = experiment.rows.map((row) => { const p = project(row.inputs); const fill = row.output ? '#526cf5' : '#fff'; const outer = row.expected !== row.output ? `<circle cx="${p[0]}" cy="${p[1]}" r="12" fill="none" stroke="#dc8b35" stroke-width="2" stroke-dasharray="3 2"/>` : ''; return `${outer}<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="${fill}" stroke="#526cf5" stroke-width="2"/><text x="${p[0] + 10}" y="${p[1] - 8}" class="point-label">${row.inputs.join('')} · y${row.output}/э${row.expected}</text><title>${row.inputs.join(', ')}: y=${row.output}, эталон=${row.expected}</title>`; }).join('');
   $('#chartTitle').textContent = 'Вершины куба и плоскость';
-  $('#chartCaption').textContent = `Сумма: ${experiment.neuron.weights.map((w, i) => `${formatNumber(w)}x${subscript(i + 1)}`).join(' + ')}${experiment.neuron.bias ? ` + ${formatNumber(experiment.neuron.bias)}` : ''} = θ. Подпись у вершины: входы · y нейрона / эталон.`;
+  $('#chartCaption').textContent = `Сумма: ${experiment.neuron.weights.map((w, i) => `${formatNumber(w)}x${subscript(i + 1)}`).join(' + ')}${experiment.neuron.bias ? ` + ${formatNumber(experiment.neuron.bias)}` : ''} = ${experiment.mode === 'lab2' ? '0' : 'θ'}. Подпись у вершины: входы · y нейрона / эталон.`;
   const noArea = experiment.neuron.threshold < experiment.geometry.minScore || experiment.neuron.threshold > experiment.geometry.maxScore;
-  showChartNotice(noArea ? `θ = ${formatNumber(experiment.neuron.threshold)} вне диапазона сумм [${formatNumber(experiment.geometry.minScore)}, ${formatNumber(experiment.geometry.maxScore)}]: плоскость не пересекает куб. Таблица продолжает показывать классификацию.` : unique.length < 2 ? 'Плоскость не пересекает объём куба для этого порога.' : '');
-  $('#chartCanvas').innerHTML = `<svg viewBox="0 0 620 ${size}" width="620" height="${size}" aria-hidden="true">${lines}${plane}${points}<text x="265" y="272" class="axis-label">x₁</text><text x="268" y="112" class="axis-label">x₂</text><text x="78" y="95" class="axis-label">x₃</text><line x1="390" y1="87" x2="422" y2="87" stroke="#de8740" stroke-width="2.5"/><text x="432" y="91" class="legend-label">плоскость S = θ</text><circle cx="406" cy="121" r="6" fill="#526cf5"/><text x="432" y="125" class="legend-label">y нейрона = 1</text><circle cx="406" cy="153" r="6" fill="#fff" stroke="#526cf5" stroke-width="2"/><text x="432" y="157" class="legend-label">y нейрона = 0</text><circle cx="406" cy="185" r="9" fill="none" stroke="#dc8b35" stroke-width="1.7" stroke-dasharray="3 2"/><text x="432" y="189" class="legend-label">эталон отличается</text></svg>`;
+  showChartNotice(noArea ? `Граница S = ${formatNumber(experiment.neuron.threshold)} вне диапазона сумм [${formatNumber(experiment.geometry.minScore)}, ${formatNumber(experiment.geometry.maxScore)}]: плоскость не пересекает куб. Таблица продолжает показывать классификацию.` : unique.length < 2 ? 'Плоскость не пересекает объём куба при текущих параметрах.' : '');
+  $('#chartCanvas').innerHTML = `<svg viewBox="0 0 620 ${size}" width="620" height="${size}" aria-hidden="true">${lines}${plane}${points}<text x="265" y="272" class="axis-label">x₁</text><text x="268" y="112" class="axis-label">x₂</text><text x="78" y="95" class="axis-label">x₃</text><line x1="390" y1="87" x2="422" y2="87" stroke="#de8740" stroke-width="2.5"/><text x="432" y="91" class="legend-label">плоскость S = ${experiment.mode === 'lab2' ? '0' : 'θ'}</text><circle cx="406" cy="121" r="6" fill="#526cf5"/><text x="432" y="125" class="legend-label">y нейрона = 1</text><circle cx="406" cy="153" r="6" fill="#fff" stroke="#526cf5" stroke-width="2"/><text x="432" y="157" class="legend-label">y нейрона = 0</text><circle cx="406" cy="185" r="9" fill="none" stroke="#dc8b35" stroke-width="1.7" stroke-dasharray="3 2"/><text x="432" y="189" class="legend-label">эталон отличается</text></svg>`;
 }
 
 function showChartNotice(message) {
@@ -237,6 +238,7 @@ function renderXor() {
 }
 
 function renderExperiment() {
+  $('#comparisonResult').hidden = true;
   $('#inputError').hidden = true;
   $('#validationPanel').hidden = false;
   $('#workspaceGrid')?.classList.remove('invalid-state');
@@ -308,16 +310,10 @@ function setPreset(nextVariant = null) {
   else presetVariant = nextVariant;
   const preset = lab2Preset(task, n, presetVariant);
   weightValues = preset.weights;
-  biasValue = preset.bias;
   rebuildWeightInputs(n, true);
-  biasEnabled.checked = true;
-  biasInput.value = String(biasValue);
+  biasInput.value = String(preset.bias);
   syncRangeBounds(biasSlider, biasInput.value, Math.max(2, n));
-  $('#biasField').hidden = false;
-  thresholdInput.value = String(preset.threshold);
-  syncThresholdRange();
   $('#presetCaption').textContent = `Пример ${presetVariant === 0 ? 'A' : 'B'} по методичке для ${task === 'AND' ? 'И' : 'ИЛИ'}.`;
-  renderExperiment();
 }
 
 function setMode(nextMode) {
@@ -326,22 +322,22 @@ function setMode(nextMode) {
     const active = button.dataset.mode === mode;
     button.classList.toggle('is-active', active); button.setAttribute('aria-pressed', String(active));
   });
-  weightedControls.hidden = mode !== 'lab2';
+  const weighted = mode === 'lab2';
+  weightedControls.hidden = !weighted;
+  $('#biasField').hidden = !weighted;
+  $('#thresholdField').hidden = weighted;
+  $('#activationFormula').textContent = `y = 1 при S ≥ ${weighted ? '0' : 'θ'}; иначе y = 0`;
+  $('#rangeLabel').textContent = weighted ? 'Допустимый BIAS' : 'Допустимый порог';
+  $('#comparisonResult').hidden = true;
   const n = Number(countSelect.value);
   if (mode === 'lab1') {
     thresholdInput.value = String(defaultThreshold(functionSelect.value, n));
   } else {
-    rebuildWeightInputs(n, false);
-    biasEnabled.checked = false; biasValue = 0; biasInput.value = '0'; $('#biasField').hidden = true;
-    thresholdInput.value = '0';
-    presetVariant = 1;
     setPreset(0);
   }
   syncThresholdRange();
   countSlider.value = countSelect.value;
   $('#inputCountValue').value = countSelect.value;
-  $('#thresholdHelp').textContent = mode === 'lab1' ? 'Можно вводить любое конечное число.' : 'Веса и порог принимают любые конечные числа.';
-  $('#compareButton').hidden = mode !== 'lab2';
   renderExperiment();
 }
 
@@ -366,10 +362,12 @@ countSlider.addEventListener('input', () => {
 });
 thresholdInput.addEventListener('input', () => { syncThresholdRange(); renderExperiment(); });
 thresholdSlider.addEventListener('input', () => { thresholdInput.value = thresholdSlider.value; renderExperiment(); });
-biasEnabled.addEventListener('change', () => { $('#biasField').hidden = !biasEnabled.checked; renderExperiment(); });
-biasInput.addEventListener('input', () => { biasValue = biasInput.value; syncRangeBounds(biasSlider, biasInput.value, Math.max(2, Number(countSelect.value))); renderExperiment(); });
-biasSlider.addEventListener('input', () => { biasInput.value = biasSlider.value; biasValue = biasSlider.value; renderExperiment(); });
-$('#presetButton').addEventListener('click', setPreset);
+biasInput.addEventListener('input', () => { syncRangeBounds(biasSlider, biasInput.value, Math.max(2, Number(countSelect.value))); renderExperiment(); });
+biasSlider.addEventListener('input', () => { biasInput.value = biasSlider.value; renderExperiment(); });
+$('#presetButton').addEventListener('click', () => {
+  setPreset();
+  renderExperiment();
+});
 $('#compareButton').addEventListener('click', () => {
   if (!latestExperiment) return;
   const n = latestExperiment.inputCount;
