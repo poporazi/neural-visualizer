@@ -45,32 +45,30 @@
             <datalist id="inputCountTicks"><option value="2" label="2"></option><option value="3" label="3"></option><option value="4" label="4"></option><option value="5" label="5"></option></datalist>
             <div class="range-ticks" aria-hidden="true"><span>2</span><span>3</span><span>4</span><span>5</span></div>
           </div>
-          <div class="control-field threshold-field">
+          <div id="thresholdField" class="control-field threshold-field">
             <div class="field-heading"><label for="thresholdInput">Порог активации</label><span class="field-note">θ</span></div>
             <input id="thresholdInput" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="2" aria-describedby="thresholdHelp">
             <input id="thresholdSlider" class="range-control" type="range" step="any" value="2" aria-label="Порог активации тета">
             <small id="thresholdHelp">Можно вводить любое конечное число.</small>
+          </div>
+          <div id="biasField" class="control-field threshold-field" hidden>
+            <div class="field-heading"><label for="biasInput">Смещение (BIAS)</label><span class="field-note">x₀ = 1</span></div>
+            <input id="biasInput" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="-1.5" aria-describedby="biasHelp">
+            <input id="biasSlider" class="range-control" type="range" step="any" value="-1.5" aria-label="Смещение BIAS">
+            <small id="biasHelp">Введите 0, чтобы убрать смещение.</small>
           </div>
         </div>
         <div id="weightedControls" class="weighted-controls" hidden>
           <div class="weight-head"><div><h3>Веса входов</h3><p id="presetCaption">Пример A по методичке.</p></div><button id="presetButton" class="text-button" type="button">Другой пример весов</button></div>
           <div id="weightInputs" class="weight-inputs"></div>
           <p class="weight-explanation">Положительный вес увеличивает S, отрицательный уменьшает. Например, при w₁ = −1 и x₁ = 1 первый вход добавляет к сумме −1.</p>
-          <div class="bias-row">
-            <label class="check-label"><input id="biasEnabled" type="checkbox"><span class="check-box"></span>Добавить bias <span class="field-note">x₀ = 1</span></label>
-          <div id="biasField" class="bias-field" hidden>
-            <div class="field-heading"><label for="biasInput">Вес смещения</label><span class="field-note">w₀</span></div>
-            <input id="biasInput" type="text" inputmode="decimal" value="-1.5">
-            <input id="biasSlider" class="range-control" type="range" step="any" value="-1.5" aria-label="Вес смещения bias">
-          </div>
-          </div>
           <button id="compareButton" class="outline-button" type="button">Сравнить с базовой моделью ЛР1</button>
           <div id="comparisonResult" class="comparison-result" hidden></div>
         </div>
         <div class="equation-row">
           <div class="equation"><span class="equation-label">Сумма</span><strong id="sumFormula">S = x₁ + x₂</strong></div>
-          <div class="equation"><span class="equation-label">Активация Threshold</span><strong>y = 1 при S ≥ θ; иначе y = 0</strong></div>
-          <div class="equation"><span class="equation-label">Диапазон для задачи</span><strong id="validRange">1 &lt; θ ≤ 2</strong></div>
+          <div class="equation"><span class="equation-label">Активация</span><strong id="activationFormula">y = 1 при S ≥ θ; иначе y = 0</strong></div>
+          <div class="equation"><span id="rangeLabel" class="equation-label">Допустимый порог</span><strong id="validRange">1 &lt; θ ≤ 2</strong></div>
         </div>
       </section>
 

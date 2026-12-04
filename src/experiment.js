@@ -52,6 +52,12 @@ export class Experiment {
   }
 
   describeMismatch(count, range) {
+    if (this.mode === 'lab2' && this.neuron.threshold === 0) {
+      const advice = range && range.lower < range.upper
+        ? ' Проверьте допустимый диапазон BIAS.'
+        : ' При этих весах изменением BIAS классы не разделить.';
+      return `Нейрон не реализует ${this.function.id}: ${count} ${countWord(count)}.${advice}`;
+    }
     const θ = formatNumber(this.neuron.threshold);
     let condition;
     if (this.mode === 'lab1' && this.function.id === 'AND') {
