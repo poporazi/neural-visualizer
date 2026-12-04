@@ -19,6 +19,18 @@ export const Threshold = new ActivationFunction({
   calculate: (sum, threshold) => Number(sum >= threshold),
 });
 
+// Add the decimal values users see, without binary rounding between additions.
+export function sumDecimals(values) {
+  const parts = values.map((value) => {
+    const [mantissa, exponent = '0'] = String(value).split('e');
+    const [whole, fraction = ''] = mantissa.split('.');
+    return [BigInt(whole + fraction), Number(exponent) - fraction.length];
+  });
+  const scale = Math.min(...parts.map(([, exponent]) => exponent));
+  const total = parts.reduce((sum, [digits, exponent]) => sum + digits * 10n ** BigInt(exponent - scale), 0n);
+  return Number(`${total}e${scale}`);
+}
+
 export class Neuron {
   constructor({ weights, bias = 0, activation = Threshold, threshold }) {
     if (!Array.isArray(weights) || weights.length === 0) throw new InputError('Нужен хотя бы один вес.');
@@ -34,9 +46,14 @@ export class Neuron {
   calculate(inputs) {
     if (!Array.isArray(inputs) || inputs.length !== this.weights.length) throw new InputError('Количество входов не совпадает с количеством весов.');
     if (!inputs.every((value) => value === 0 || value === 1)) throw new InputError('Каждый вход должен быть равен 0 или 1.');
-    const sum = inputs.reduce((total, value, index) => total + this.weights[index] * value, this.bias);
+    const terms = inputs.map((bit, index) => bit * this.weights[index]);
+    terms.push(this.bias);
+    const sum = sumDecimals(terms);
     if (!Number.isFinite(sum)) throw new InputError('Взвешенная сумма вышла за диапазон конечных чисел.');
-    return { sum, output: this.activation.calculate(sum, this.threshold) };
+    const output = this.activation === Threshold && sum === this.threshold
+      ? Number(sumDecimals([...terms, -this.threshold]) >= 0)
+      : this.activation.calculate(sum, this.threshold);
+    return { sum, output };
   }
 }
 
@@ -56,7 +73,7 @@ export const LOGICAL_FUNCTIONS = Object.freeze({
 
 export function formatNumber(value) {
   if (!Number.isFinite(value)) return String(value);
-  return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 6 }).format(value);
+  return String(value).replace('.', ',');
 }
 
 export function parseFiniteNumber(raw, label) {

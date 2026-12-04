@@ -1,10 +1,11 @@
-import { InputError, LOGICAL_FUNCTIONS, Neuron, Threshold, enumerateBinaryInputs, formatNumber } from './domain.js';
+import { InputError, LOGICAL_FUNCTIONS, Neuron, Threshold, enumerateBinaryInputs, formatNumber, sumDecimals } from './domain.js';
 
 export class ValidationResult {
-  constructor({ status, mismatches, range, explanation }) {
+  constructor({ status, mismatches, range, biasRange, explanation }) {
     this.status = status;
     this.mismatches = mismatches;
     this.range = range;
+    this.biasRange = biasRange;
     this.explanation = explanation;
   }
 }
@@ -34,11 +35,18 @@ export class Experiment {
     });
     const mismatches = this.rows.filter((row) => !row.matches);
     const range = permittedThresholdRange(this.rows);
+    const unshifted = mode === 'lab2' && threshold === 0
+      ? permittedThresholdRange(this.rows.map(({ inputs, expected }) => ({
+          expected,
+          sum: sumDecimals(inputs.map((bit, i) => bit * weights[i])),
+        })))
+      : null;
+    const biasRange = unshifted && { lower: -unshifted.upper, upper: -unshifted.lower };
     const status = mismatches.length === 0 ? 'matched' : 'mismatch';
     const explanation = status === 'matched'
       ? `Все ${this.rows.length} комбинации совпадают с эталоном ${functionId}.`
-      : this.describeMismatch(mismatches.length, range);
-    this.validation = new ValidationResult({ status, mismatches: mismatches.length, range, explanation });
+      : this.describeMismatch(mismatches.length, range, biasRange);
+    this.validation = new ValidationResult({ status, mismatches: mismatches.length, range, biasRange, explanation });
     this.geometry = {
       inputCount,
       threshold,
@@ -47,13 +55,13 @@ export class Experiment {
       rows: this.rows,
       weights: [...weights],
       bias,
-      boundaryCrossesBinaryPoints: this.rows.some((row) => Math.abs(row.sum - threshold) < 1e-10),
+      boundaryCrossesBinaryPoints: this.rows.some((row) => row.sum === threshold),
     };
   }
 
-  describeMismatch(count, range) {
+  describeMismatch(count, range, biasRange) {
     if (this.mode === 'lab2' && this.neuron.threshold === 0) {
-      const advice = range && range.lower < range.upper
+      const advice = biasRange && biasRange.lower < biasRange.upper
         ? ' Проверьте допустимый диапазон BIAS.'
         : ' При этих весах изменением BIAS классы не разделить.';
       return `Нейрон не реализует ${this.function.id}: ${count} ${countWord(count)}.${advice}`;
@@ -91,7 +99,7 @@ export function lab2Preset(functionId, inputCount, variant = 0) {
   if (!Number.isInteger(inputCount) || inputCount < 2 || inputCount > 5 || ![0, 1].includes(variant)) {
     throw new InputError('Неизвестный пример параметров ЛР2.');
   }
-  if (functionId === 'AND' && variant === 0) return { weights: Array(inputCount).fill(.6), bias: -(inputCount - 1) * .6 - .3, threshold: 0 };
+  if (functionId === 'AND' && variant === 0) return { weights: Array(inputCount).fill(.6), bias: sumDecimals([...Array(inputCount - 1).fill(-.6), -.3]), threshold: 0 };
   if (functionId === 'AND') return { weights: Array(inputCount).fill(1), bias: -(inputCount - .5), threshold: 0 };
   if (functionId === 'OR' && variant === 0) return { weights: Array(inputCount).fill(1.5), bias: -1, threshold: 0 };
   if (functionId === 'OR' && variant === 1) return { weights: Array(inputCount).fill(1), bias: -.5, threshold: 0 };

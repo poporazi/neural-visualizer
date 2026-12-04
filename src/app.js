@@ -59,11 +59,9 @@ function updateRange(experiment) {
     range.textContent = experiment.function.id === 'AND'
       ? `${experiment.inputCount - 1} < θ ≤ ${experiment.inputCount}`
       : '0 < θ ≤ 1';
-  } else if (experiment.validation.range && experiment.validation.range.lower < experiment.validation.range.upper) {
-    const { lower, upper } = experiment.validation.range;
-    // Shift the threshold interval back to the unshifted scores and negate its bounds.
-    const { bias } = experiment.neuron;
-    range.textContent = `${formatNumber(bias - upper)} ≤ b < ${formatNumber(bias - lower)}`;
+  } else if (experiment.validation.biasRange?.lower < experiment.validation.biasRange?.upper) {
+    const { lower, upper } = experiment.validation.biasRange;
+    range.textContent = `${formatNumber(lower)} ≤ b < ${formatNumber(upper)}`;
   } else {
     range.textContent = 'разделение невозможно';
   }
@@ -204,12 +202,19 @@ function render3DChart(experiment) {
   vertices.forEach((vertex) => vertex.forEach((_, index) => {
     if (vertex[index] === 0) { const next = [...vertex]; next[index] = 1; edges.push([vertex, next]); }
   }));
-  const score = (v) => experiment.neuron.bias + v.reduce((sum, bit, i) => sum + bit * experiment.neuron.weights[i], 0);
+  const score = (v) => experiment.rows[parseInt(v.join(''), 2)].sum;
+  const threshold = experiment.neuron.threshold;
+  const wholeCube = experiment.neuron.weights.every((w) => w === 0) && experiment.neuron.bias === threshold;
   const planePoints = [];
   edges.forEach(([a, b]) => {
     const sa = score(a) - experiment.neuron.threshold; const sb = score(b) - experiment.neuron.threshold;
-    if (Math.abs(sa) < 1e-9) planePoints.push(a);
-    if (sa * sb < 0) { const t = sa / (sa - sb); planePoints.push(a.map((v, i) => v + t * (b[i] - v))); }
+    if (sa === 0) planePoints.push(a);
+    if (sb === 0) planePoints.push(b);
+    if ((sa < 0 && sb > 0) || (sa > 0 && sb < 0)) {
+      const scale = Math.max(Math.abs(sa), Math.abs(sb));
+      const t = (sa / scale) / (sa / scale - sb / scale);
+      planePoints.push(a.map((v, i) => v + t * (b[i] - v)));
+    }
   });
   const unique = planePoints.filter((point, i) => planePoints.findIndex((other) => point.every((v, j) => Math.abs(v - other[j]) < 1e-8)) === i);
   if (unique.length > 2) {
@@ -217,12 +222,12 @@ function render3DChart(experiment) {
     unique.sort((a, b) => Math.atan2(project(a)[1] - project(center)[1], project(a)[0] - project(center)[0]) - Math.atan2(project(b)[1] - project(center)[1], project(b)[0] - project(center)[0]));
   }
   const lines = edges.map(([a, b]) => { const pa = project(a); const pb = project(b); return `<line x1="${pa[0]}" y1="${pa[1]}" x2="${pb[0]}" y2="${pb[1]}" stroke="#bdc7d6" stroke-width="1.4"/>`; }).join('');
-  const plane = unique.length >= 3 ? `<polygon points="${unique.map(project).map((p) => p.join(',')).join(' ')}" fill="#e89b55" fill-opacity=".25" stroke="#de8740" stroke-width="2"/>` : unique.length === 2 ? `<line x1="${project(unique[0])[0]}" y1="${project(unique[0])[1]}" x2="${project(unique[1])[0]}" y2="${project(unique[1])[1]}" stroke="#de8740" stroke-width="2.5"/>` : '';
+  const plane = wholeCube ? '' : unique.length >= 3 ? `<polygon points="${unique.map(project).map((p) => p.join(',')).join(' ')}" fill="#e89b55" fill-opacity=".25" stroke="#de8740" stroke-width="2"/>` : unique.length === 2 ? `<line x1="${project(unique[0])[0]}" y1="${project(unique[0])[1]}" x2="${project(unique[1])[0]}" y2="${project(unique[1])[1]}" stroke="#de8740" stroke-width="2.5"/>` : '';
   const points = experiment.rows.map((row) => { const p = project(row.inputs); const fill = row.output ? '#526cf5' : '#fff'; const outer = row.expected !== row.output ? `<circle cx="${p[0]}" cy="${p[1]}" r="12" fill="none" stroke="#dc8b35" stroke-width="2" stroke-dasharray="3 2"/>` : ''; return `${outer}<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="${fill}" stroke="#526cf5" stroke-width="2"/><text x="${p[0] + 10}" y="${p[1] - 8}" class="point-label">${row.inputs.join('')} · y${row.output}/э${row.expected}</text><title>${row.inputs.join(', ')}: y=${row.output}, эталон=${row.expected}</title>`; }).join('');
   $('#chartTitle').textContent = 'Вершины куба и плоскость';
   $('#chartCaption').textContent = `Сумма: ${experiment.neuron.weights.map((w, i) => `${formatNumber(w)}x${subscript(i + 1)}`).join(' + ')}${experiment.neuron.bias ? ` + ${formatNumber(experiment.neuron.bias)}` : ''} = ${experiment.mode === 'lab2' ? '0' : 'θ'}. Подпись у вершины: входы · y нейрона / эталон.`;
   const noArea = experiment.neuron.threshold < experiment.geometry.minScore || experiment.neuron.threshold > experiment.geometry.maxScore;
-  showChartNotice(noArea ? `Граница S = ${formatNumber(experiment.neuron.threshold)} вне диапазона сумм [${formatNumber(experiment.geometry.minScore)}, ${formatNumber(experiment.geometry.maxScore)}]: плоскость не пересекает куб. Таблица продолжает показывать классификацию.` : unique.length < 2 ? 'Плоскость не пересекает объём куба при текущих параметрах.' : '');
+  showChartNotice(wholeCube ? 'Весь куб лежит на границе решения.' : noArea ? 'Плоскость не пересекает куб. Таблица продолжает показывать классификацию.' : unique.length === 1 ? 'Плоскость касается куба в одной вершине.' : '');
   $('#chartCanvas').innerHTML = `<svg viewBox="0 0 620 ${size}" width="620" height="${size}" aria-hidden="true">${lines}${plane}${points}<text x="265" y="272" class="axis-label">x₁</text><text x="268" y="112" class="axis-label">x₂</text><text x="78" y="95" class="axis-label">x₃</text><line x1="390" y1="87" x2="422" y2="87" stroke="#de8740" stroke-width="2.5"/><text x="432" y="91" class="legend-label">плоскость S = ${experiment.mode === 'lab2' ? '0' : 'θ'}</text><circle cx="406" cy="121" r="6" fill="#526cf5"/><text x="432" y="125" class="legend-label">y нейрона = 1</text><circle cx="406" cy="153" r="6" fill="#fff" stroke="#526cf5" stroke-width="2"/><text x="432" y="157" class="legend-label">y нейрона = 0</text><circle cx="406" cy="185" r="9" fill="none" stroke="#dc8b35" stroke-width="1.7" stroke-dasharray="3 2"/><text x="432" y="189" class="legend-label">эталон отличается</text></svg>`;
 }
 
