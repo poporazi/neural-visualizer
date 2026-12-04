@@ -122,3 +122,31 @@ test('2D threshold line stays visible at and around the binary-square boundaries
   assert.equal(clipThresholdLine(1, 1, 4).points.length, 0);
   assert.equal(clipThresholdLine(0, 0, 0).degenerate, true);
 });
+
+test('decimal BIAS interval includes its lower edge and excludes its upper edge', () => {
+  for (const [bias, mismatches] of [
+    [-0.8000000000000001, 1], [-0.8, 0], [-0.7000000000000001, 0], [-0.7, 1],
+  ]) {
+    const result = buildExperiment({
+      inputCount: 2, functionId: 'AND', threshold: 0, weights: [0.1, 0.7], bias, mode: 'lab2',
+    });
+    assert.deepEqual(result.validation.biasRange, { lower: -0.8, upper: -0.7 });
+    assert.equal(result.validation.mismatches, mismatches, `BIAS = ${bias}`);
+    if (bias === -0.8) assert.equal(result.rows[3].sum, 0);
+  }
+});
+
+test('decimal cancellation preserves a small residual and avoids intermediate overflow', () => {
+  const tiny = new Neuron({ weights: [1e20, -1e20], bias: -1e-20, threshold: 0 });
+  assert.deepEqual(tiny.calculate([1, 1]), { sum: -1e-20, output: 0 });
+  const large = new Neuron({ weights: [1e308, 1e308, -1e308], threshold: 0 });
+  assert.deepEqual(large.calculate([1, 1, 1]), { sum: 1e308, output: 1 });
+});
+
+test('small and large coefficients preserve the same visible boundary', () => {
+  const reference = clipThresholdLine(1, 1, 1);
+  for (const scale of [1e-200, 1e200]) {
+    assert.deepEqual(clipThresholdLine(scale, scale, scale), reference);
+    assert.deepEqual(clipThresholdLine(0, 0, scale), { points: [], degenerate: false });
+  }
+});
