@@ -1,10 +1,13 @@
-import { InputError, LOGICAL_FUNCTIONS, Threshold, enumerateBinaryInputs, parseFiniteNumber } from './domain.js';
+import { InputError, LOGICAL_FUNCTIONS, Sigmoid, Threshold, enumerateBinaryInputs, parseFiniteNumber } from './domain.js';
 import { buildExperiment, lab2Preset } from './experiment.js';
 
 export const EXPERIMENT_LIMIT = 1000;
 
-function readSettings({ functionId, inputCount, eta = .1, maxEpochs = 100, experimental = false,
-  randomStart = false, shuffle = false, seed = 42 }) {
+function readSettings(config, lab) {
+  const experimental = lab === 3 && config.experimental === true;
+  const maxEta = lab === 4 ? 2 : 1;
+  let { functionId, inputCount, eta = lab === 4 ? .5 : .1, maxEpochs = lab === 4 ? 1000 : 100,
+    randomStart = false, shuffle = false, seed = 42, mseStop = .01, interval = 50 } = config;
   let field = 'functionId';
   try {
     if (!(experimental === true && functionId === 'XOR') && !['AND', 'OR'].includes(functionId)) throw new InputError('Для обучения выберите AND или OR.');
@@ -15,14 +18,25 @@ function readSettings({ functionId, inputCount, eta = .1, maxEpochs = 100, exper
     }
     field = 'eta';
     eta = parseFiniteNumber(eta, 'Скорость обучения η');
-    if (eta <= 0 || eta > 1) throw new InputError('Скорость обучения должна удовлетворять 0 < η ≤ 1.');
+    if (eta <= 0 || eta > maxEta) throw new InputError(`Скорость обучения должна удовлетворять 0 < η ≤ ${maxEta}.`);
     field = 'maxEpochs';
     maxEpochs = parseFiniteNumber(maxEpochs, 'Лимит эпох');
     if (!Number.isSafeInteger(maxEpochs) || maxEpochs < 1) {
       throw new InputError('Лимит эпох должен быть положительным целым числом в безопасном диапазоне.');
     }
     const settings = { functionId, inputCount, eta, maxEpochs };
-    if (experimental !== true) return settings;
+    if (lab === 4) {
+      field = 'mseStop';
+      mseStop = parseFiniteNumber(mseStop, 'Порог MSE');
+      if (mseStop <= 0) throw new InputError('Порог MSE должен быть положительным.');
+      field = 'interval';
+      interval = parseFiniteNumber(interval, 'Интервал вывода');
+      if (!Number.isSafeInteger(interval) || interval < 1) {
+        throw new InputError('Интервал вывода должен быть положительным целым числом в безопасном диапазоне.');
+      }
+      return { ...settings, mseStop, interval };
+    }
+    if (!experimental) return settings;
     if (maxEpochs > EXPERIMENT_LIMIT) throw new InputError(`В эксперименте доступно до ${EXPERIMENT_LIMIT} эпох.`);
     field = 'seed';
     seed = parseFiniteNumber(seed, 'Номер эксперимента');
@@ -82,15 +96,19 @@ function createModel({ eta, inputCount, randomStart, seed }) {
   };
 }
 
+function trainingSamples({ inputCount, functionId }) {
+  return enumerateBinaryInputs(inputCount).map((inputs, index) => ({
+    index, inputs, expected: LOGICAL_FUNCTIONS[functionId].calculate(inputs),
+  }));
+}
+
 export function trainLab3(config) {
-  const settings = readSettings(config);
+  const settings = readSettings(config, 3);
   const { functionId, inputCount, eta, maxEpochs } = settings;
   const neuron = createModel(settings);
   const initial = neuron.snapshot();
   const random = generator(settings.seed ^ 0x9e3779b9);
-  const samples = enumerateBinaryInputs(inputCount).map((inputs, index) => ({
-    index, inputs, expected: LOGICAL_FUNCTIONS[functionId].calculate(inputs),
-  }));
+  const samples = trainingSamples(settings);
 
   const history = [];
   const steps = [];
@@ -134,4 +152,80 @@ export function trainLab3(config) {
   }));
   return { settings, initial, epochs: history.length, stopReason, firstPerfectEpoch, ...neuron.snapshot(),
     errors: history.at(-1).errors, mismatches: history.at(-1).mismatches, history, steps, rows, comparison };
+}
+
+// Lab 4 uses continuous outputs for learning and MSE. Only verification uses classes.
+function forward(inputs, weights, bias) {
+  const sum = inputs.reduce((total, bit, i) => total + bit * weights[i], bias);
+  return { sum, output: Sigmoid.calculate(sum) };
+}
+
+// Yield after each completed epoch so a browser can pause or cancel long runs.
+export function* lab4Epochs(config) {
+  const settings = readSettings(config, 4);
+  const { inputCount, eta, maxEpochs, mseStop, interval } = settings;
+  const samples = trainingSamples(settings);
+  const weights = Array(inputCount).fill(0);
+  let bias = 0;
+  let firstPerfectEpoch = null;
+  const steps = [];
+
+  for (let epoch = 1; epoch <= maxEpochs; epoch++) {
+    for (const sample of samples) {
+      const { inputs, expected } = sample;
+      const { sum, output } = forward(inputs, weights, bias);
+      const error = expected - output;
+      const delta = error * Sigmoid.derivativeFromOutput(output);
+      const deltaBias = eta * delta;
+      bias += deltaBias;
+      for (let i = 0; i < inputCount; i++) {
+        if (inputs[i]) weights[i] += deltaBias;
+      }
+      if (epoch === 1 && sample.index < 2) {
+        steps.push({ ...sample, epoch, sum, output, error, delta, deltaBias,
+          deltaWeights: inputs.map(bit => bit ? deltaBias : 0), bias, weights: [...weights] });
+      }
+    }
+
+    // Freeze the model for the whole evaluation pass.
+    let squaredError = 0;
+    let mismatches = 0;
+    const rows = samples.map(sample => {
+      const { sum, output } = forward(sample.inputs, weights, bias);
+      const predicted = Threshold.calculate(output, .5);
+      const matches = predicted === sample.expected;
+      if (!matches) mismatches++;
+      squaredError += (sample.expected - output) ** 2;
+      return { ...sample, sum, output, predicted, matches };
+    });
+    const mse = squaredError / samples.length;
+    if (!mismatches && firstPerfectEpoch === null) firstPerfectEpoch = epoch;
+    const stopReason = mse < mseStop ? 'converged' : epoch === maxEpochs ? 'limit' : null;
+    const entry = { epoch, mse, mismatches };
+    if (stopReason || epoch % interval === 0) {
+      entry.weights = [...weights];
+      entry.bias = bias;
+    }
+    if (stopReason) {
+      const { settings: baseline, epochs, firstPerfectEpoch: firstPerfect, stopReason: reason } =
+        trainLab3({ functionId: settings.functionId, inputCount });
+      const lab3 = { settings: baseline, epochs, firstPerfectEpoch: firstPerfect, stopReason: reason };
+      yield { ...entry, stopReason, settings, firstPerfectEpoch, steps, rows, lab3 };
+      return;
+    }
+    yield entry;
+  }
+}
+
+export function trainLab4(config) {
+  const history = [];
+  const tableHistory = [];
+  for (const entry of lab4Epochs(config)) {
+    const { epoch, mse, mismatches, weights, bias } = entry;
+    history.push({ epoch, mse, mismatches });
+    if (weights) tableHistory.push({ epoch, mse, mismatches, weights, bias });
+    if (entry.stopReason) {
+      return { ...entry, epochs: epoch, history, tableHistory };
+    }
+  }
 }

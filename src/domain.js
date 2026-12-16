@@ -4,11 +4,12 @@ export class InputError extends Error {
 }
 
 export class ActivationFunction {
-  constructor({ id, name, formula, calculate }) {
+  constructor({ id, name, formula, calculate, derivativeFromOutput }) {
     this.id = id;
     this.name = name;
     this.formula = formula;
     this.calculate = calculate;
+    if (derivativeFromOutput) this.derivativeFromOutput = derivativeFromOutput;
   }
 }
 
@@ -17,6 +18,17 @@ export const Threshold = new ActivationFunction({
   name: 'Пороговая функция',
   formula: 'y = 1 при S ≥ θ; y = 0 при S < θ',
   calculate: (sum, threshold) => Number(sum >= threshold),
+});
+
+export const Sigmoid = new ActivationFunction({
+  id: 'sigmoid',
+  name: 'Сигмоидальная функция',
+  formula: 'y = 1 / (1 + exp(−S))',
+  calculate(sum) {
+    const z = Math.exp(-Math.abs(sum));
+    return sum >= 0 ? 1 / (1 + z) : z / (1 + z);
+  },
+  derivativeFromOutput: y => y * (1 - y),
 });
 
 // Add the decimal values users see, without binary rounding between additions.
