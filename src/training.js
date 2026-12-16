@@ -217,15 +217,21 @@ export function* lab4Epochs(config) {
   }
 }
 
-export function trainLab4(config) {
+export function* lab4Progress(config) {
   const history = [];
   const tableHistory = [];
   for (const entry of lab4Epochs(config)) {
     const { epoch, mse, mismatches, weights, bias } = entry;
     history.push({ epoch, mse, mismatches });
     if (weights) tableHistory.push({ epoch, mse, mismatches, weights, bias });
-    if (entry.stopReason) {
-      return { ...entry, epochs: epoch, history, tableHistory };
-    }
+    if (entry.stopReason) return { ...entry, epochs: epoch, history, tableHistory };
+    yield epoch;
   }
+}
+
+export function trainLab4(config) {
+  const run = lab4Progress(config);
+  let progress;
+  do { progress = run.next(); } while (!progress.done);
+  return progress.value;
 }

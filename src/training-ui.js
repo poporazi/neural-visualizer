@@ -4,7 +4,7 @@ import { trainLab3, EXPERIMENT_LIMIT } from './training.js';
 const $ = selector => document.querySelector(selector);
 const vector = values => '(' + values.map(formatNumber).join('; ') + ')';
 
-function table(target, headers, rows) {
+export function table(target, headers, rows) {
   const element = document.createElement('table');
   element.setAttribute('aria-label', target.parentElement.querySelector('summary, h2').textContent);
   const head = element.createTHead().insertRow();
@@ -104,17 +104,7 @@ export function initTraining(subscript) {
     $('#previousRun').hidden = !lastSettings || JSON.stringify(read()) === lastSettings;
   }
 
-  const count = $('#trainCount');
-  const countSlider = $('#trainCountSlider');
-  const eta = $('#trainEta');
-  const etaSlider = $('#etaSlider');
-  countSlider.oninput = () => { count.value = countSlider.value; };
-  count.oninput = () => { countSlider.value = count.value; };
-  etaSlider.oninput = () => { eta.value = formatNumber(etaSlider.valueAsNumber); };
-  eta.oninput = () => {
-    try { etaSlider.value = parseFiniteNumber(eta.value, 'η'); }
-    catch { /* Leave incomplete input intact until submission. */ }
-  };
+  bindSliders($('#trainCount'), $('#trainCountSlider'), $('#trainEta'), $('#etaSlider'));
   function setExperiment(active) {
     options.hidden = options.disabled = !active;
     if (active) task.add(xor);
@@ -186,5 +176,15 @@ export function initTraining(subscript) {
     for (const element of form.parentElement.querySelectorAll('.table-wrap, #errorBars, #finalWeights')) {
       element.replaceChildren();
     }
+  };
+}
+
+export function bindSliders(count, countSlider, eta, etaSlider) {
+  countSlider.oninput = () => { count.value = countSlider.value; };
+  count.oninput = () => { countSlider.value = count.value; };
+  etaSlider.oninput = () => { eta.value = formatNumber(etaSlider.valueAsNumber); };
+  eta.oninput = () => {
+    try { etaSlider.value = parseFiniteNumber(eta.value, 'η'); }
+    catch { /* Leave incomplete input intact until submission. */ }
   };
 }

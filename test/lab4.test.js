@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { InputError, Sigmoid } from '../src/domain.js';
-import { lab4Epochs, trainLab3, trainLab4 } from '../src/training.js';
+import { lab4Progress, lab4Epochs, trainLab3, trainLab4 } from '../src/training.js';
 
 const and = { functionId: 'AND', inputCount: 2 };
 const close = (actual, expected, tolerance = 1e-9) =>
@@ -143,4 +143,16 @@ test('Lab 4: validate each field and isolate experimental Lab 3 settings', () =>
       { name: InputError.name, field });
   }
   assert.deepEqual(trainLab4({ ...and, experimental: true, shuffle: true, randomStart: true }), trainLab4(and));
+});
+
+test('Lab 4: paused UI collection returns the same final result and supports cancellation', () => {
+  const config = { ...and, maxEpochs: 3, interval: 2 };
+  const run = lab4Progress(config);
+  assert.deepEqual(run.next(), { done: false, value: 1 });
+  assert.deepEqual(run.next(), { done: false, value: 2 });
+  assert.deepEqual(run.next(), { done: true, value: trainLab4(config) });
+  const cancelled = lab4Progress(and);
+  cancelled.next();
+  cancelled.return();
+  assert.deepEqual(cancelled.next(), { done: true, value: undefined });
 });
