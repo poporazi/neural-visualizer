@@ -1,10 +1,13 @@
-import { InputError, LOGICAL_FUNCTIONS, Neuron, enumerateBinaryInputs, parseFiniteNumber } from './domain.js';
+import { InputError, LOGICAL_FUNCTIONS, Threshold, enumerateBinaryInputs, parseFiniteNumber } from './domain.js';
 import { buildExperiment, lab2Preset } from './experiment.js';
 
-function readSettings({ functionId, inputCount, eta = .1, maxEpochs = 100 }) {
+export const EXPERIMENT_LIMIT = 1000;
+
+function readSettings({ functionId, inputCount, eta = .1, maxEpochs = 100, experimental = false,
+  randomStart = false, shuffle = false, seed = 42 }) {
   let field = 'functionId';
   try {
-    if (!['AND', 'OR'].includes(functionId)) throw new InputError('Для обучения выберите AND или OR.');
+    if (!(experimental === true && functionId === 'XOR') && !['AND', 'OR'].includes(functionId)) throw new InputError('Для обучения выберите AND или OR.');
     field = 'inputCount';
     inputCount = parseFiniteNumber(inputCount, 'Количество входов');
     if (!Number.isInteger(inputCount) || inputCount < 2 || inputCount > 5) {
@@ -18,32 +21,77 @@ function readSettings({ functionId, inputCount, eta = .1, maxEpochs = 100 }) {
     if (!Number.isSafeInteger(maxEpochs) || maxEpochs < 1) {
       throw new InputError('Лимит эпох должен быть положительным целым числом в безопасном диапазоне.');
     }
-    return { functionId, inputCount, eta, maxEpochs };
+    const settings = { functionId, inputCount, eta, maxEpochs };
+    if (experimental !== true) return settings;
+    if (maxEpochs > EXPERIMENT_LIMIT) throw new InputError(`В эксперименте доступно до ${EXPERIMENT_LIMIT} эпох.`);
+    field = 'seed';
+    seed = parseFiniteNumber(seed, 'Номер эксперимента');
+    if (!Number.isInteger(seed) || seed < 1 || seed > 999999) {
+      throw new InputError('Номер эксперимента должен быть целым числом от 1 до 999999.');
+    }
+    return { ...settings, experimental, seed, randomStart: randomStart === true, shuffle: shuffle === true };
   } catch (error) {
     if (error instanceof InputError) error.field = field;
     throw error;
   }
 }
 
-// With zero initialization every weight is an integer multiple of positive η.
-// Scale only when reporting, preserving decimal values such as 3 × 0.1 = 0.3.
-function decimalScale(eta) {
+// Independent deterministic streams keep the order reproducible when changing initialization.
+function generator(seed) {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
+function shuffled(samples, random) {
+  const order = samples.slice();
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+// Express both η and the initial hundredths in common decimal units.
+// Keep integer arithmetic until reporting, including when a sum cancels to zero.
+function createModel({ eta, inputCount, randomStart, seed }) {
   const [mantissa, exponent = '0'] = String(eta).split('e');
   const [whole, fraction = ''] = mantissa.split('.');
-  const digits = BigInt(whole + fraction);
   const power = Number(exponent) - fraction.length;
-  return units => Number(`${BigInt(units) * digits}e${power}`);
+  const unit = Math.min(power, -2);
+  const step = BigInt(whole + fraction) * 10n ** BigInt(power - unit);
+  const hundredth = 10n ** BigInt(-2 - unit);
+  const random = generator(seed);
+  const weights = Array.from({ length: inputCount + 1 }, () =>
+    randomStart ? BigInt(Math.floor(random() * 101) - 50) * hundredth : 0n);
+  const value = units => Number(`${units}e${unit}`);
+  return {
+    snapshot: () => ({ bias: value(weights[0]), weights: weights.slice(1).map(value) }),
+    calculate(inputs) {
+      const sum = inputs.reduce((total, bit, i) => bit ? total + weights[i + 1] : total, weights[0]);
+      const score = value(sum);
+      return { sum: score, output: Threshold.calculate(score, 0) };
+    },
+    update(inputs, error) {
+      const delta = BigInt(error) * step;
+      weights[0] += delta;
+      inputs.forEach((bit, i) => { if (bit) weights[i + 1] += delta; });
+    },
+  };
 }
 
 export function trainLab3(config) {
   const settings = readSettings(config);
   const { functionId, inputCount, eta, maxEpochs } = settings;
-  const scale = decimalScale(eta);
-  const neuron = new Neuron({ weights: Array(inputCount).fill(0), threshold: 0 });
+  const neuron = createModel(settings);
+  const initial = neuron.snapshot();
+  const random = generator(settings.seed ^ 0x9e3779b9);
   const samples = enumerateBinaryInputs(inputCount).map((inputs, index) => ({
     index, inputs, expected: LOGICAL_FUNCTIONS[functionId].calculate(inputs),
   }));
-  const snapshot = () => ({ bias: scale(neuron.bias), weights: neuron.weights.map(scale) });
+
   const history = [];
   const steps = [];
   let firstPerfectEpoch = null;
@@ -52,27 +100,27 @@ export function trainLab3(config) {
 
   for (let epoch = 1; epoch <= maxEpochs; epoch++) {
     let errors = 0;
-    for (const { index, inputs, expected } of samples) {
+    const order = settings.shuffle ? shuffled(samples, random) : samples;
+    for (const { index, inputs, expected } of order) {
       const { sum, output } = neuron.calculate(inputs);
       const error = expected - output;
       errors += Math.abs(error);
-      neuron.bias += error; // x₀ = 1
-      inputs.forEach((bit, i) => { neuron.weights[i] += error * bit; });
+      neuron.update(inputs, error);
 
       // Keep the first two passes for the worked example in Lab 3.
       if (epoch <= 2) {
-        steps.push({ epoch, index, inputs, expected, sum: scale(sum), output, error,
-          deltaBias: scale(error), deltaWeights: inputs.map(bit => scale(error * bit)), ...snapshot() });
+        steps.push({ epoch, index, inputs, expected, sum, output, error,
+          deltaBias: eta * error, deltaWeights: inputs.map(bit => bit && error ? eta * error : 0), ...neuron.snapshot() });
       }
     }
 
     // Evaluate the entire sample with the same final weights for this epoch.
     rows = samples.map(sample => {
       const { sum, output } = neuron.calculate(sample.inputs);
-      return { ...sample, sum: scale(sum), output, matches: output === sample.expected };
+      return { ...sample, sum, output, matches: output === sample.expected };
     });
     const mismatches = rows.filter(row => !row.matches).length;
-    history.push({ epoch, errors, mismatches, ...snapshot() });
+    history.push({ epoch, errors, mismatches, ...neuron.snapshot() });
     if (mismatches === 0 && firstPerfectEpoch === null) firstPerfectEpoch = epoch;
     if (errors === 0) {
       stopReason = 'converged';
@@ -80,10 +128,10 @@ export function trainLab3(config) {
     }
   }
 
-  const manual = buildExperiment({ functionId, inputCount, mode: 'lab2', ...lab2Preset(functionId, inputCount) });
-  const comparison = rows.map(({ index, output }) => ({
+  const manual = functionId === 'XOR' ? null : buildExperiment({ functionId, inputCount, mode: 'lab2', ...lab2Preset(functionId, inputCount) });
+  const comparison = manual && rows.map(({ index, output }) => ({
     index, trained: output, manual: manual.rows[index].output, matches: output === manual.rows[index].output,
   }));
-  return { settings, epochs: history.length, stopReason, firstPerfectEpoch, ...snapshot(),
+  return { settings, initial, epochs: history.length, stopReason, firstPerfectEpoch, ...neuron.snapshot(),
     errors: history.at(-1).errors, mismatches: history.at(-1).mismatches, history, steps, rows, comparison };
 }

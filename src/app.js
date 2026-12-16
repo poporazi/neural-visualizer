@@ -324,7 +324,23 @@ function setPreset(nextVariant = null) {
 
 const intro = $('.intro > p:last-child');
 const originalIntro = intro.textContent;
-initTraining(subscript);
+function resetManual() {
+  functionSelect.value = 'AND';
+  countSelect.value = countSlider.value = $('#inputCountValue').value = '2';
+  selectedIndex = 0;
+  $('.xor-card').open = false;
+  if (mode === 'lab2') setPreset(0);
+  else thresholdInput.value = String(defaultThreshold('AND', 2));
+  syncThresholdRange();
+  renderExperiment();
+  $('#manual .table-wrap').scrollLeft = 0;
+}
+
+const resetLab = { lab1: resetManual, lab2: resetManual, lab3: initTraining(subscript) };
+$('#resetLab').addEventListener('click', () => {
+  const active = $('.mode-button.is-active').dataset.mode;
+  resetLab[active]();
+});
 
 function setMode(nextMode) {
   document.querySelectorAll('.mode-button').forEach((button) => {
@@ -337,7 +353,7 @@ function setMode(nextMode) {
   $('.course-label').textContent = 'НЕЙРОННЫЕ СЕТИ · ТЕМА ' + (training ? '2' : '1');
   $('.intro h1').textContent = training ? 'Как обучается нейрон' : 'Как работает формальный нейрон';
   intro.textContent = training
-    ? 'Выберите задачу и нажмите «Обучить». Каждый запуск начинается с нулевых весов. Нейрон перебирает наборы от всех нулей до всех единиц. После каждой ошибки он меняет веса.'
+    ? 'Выберите задачу и нажмите «Обучить». По методичке нейрон начинает с нулевых весов и проходит примеры по порядку. В эксперименте можно менять условия и исследовать XOR.'
     : originalIntro;
   if (training || mode === nextMode) return;
   mode = nextMode;

@@ -56,3 +56,24 @@
 }
 
 #trainResults .workspace-grid>.card{min-width:0}
+
+.lab-toolbar,.training-modes,.experiment-controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lab-toolbar{justify-content:space-between;margin-bottom:18px;gap:8px}
+.lab-toolbar .mode-switch{margin:0}
+#resetLab,#newSeed{font-size:11px;padding:9px 14px}
+.training-modes,.experiment-controls{font-size:12px;color:#42516b;font-weight:600}
+.training-modes{margin:18px 0}
+.training-modes label,.experiment-controls label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.training-modes input,.experiment-controls input{accent-color:var(--blue);margin:0}
+#experimentOptions{min-width:0;margin:0 0 16px;padding:14px;background:#f6f8ff;border:1px solid #dfe5ff;border-radius:10px}
+#experimentOptions legend{font-size:11px;font-weight:700;color:#4055b8}
+#experimentOptions p{font-size:12px;line-height:1.55;margin:10px 0 0;color:#536074}
+#experimentOptions #xorHint{color:#884e12}
+#experimentSeed{width:78px;border:1px solid #cbd4ed;border-radius:6px;padding:8px;font:12px var(--mono)}
+#initialWeights,#trainSettings{overflow-wrap:anywhere}
+#training [hidden],#manual [hidden]{display:none}
+@media(max-width:560px){
+  .lab-toolbar{justify-content:flex-end}
+  .training-modes,.experiment-controls{gap:10px;font-size:11px}
+  #resetLab{padding:7px 12px}
+}

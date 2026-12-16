@@ -23,11 +23,14 @@
         <p>Меняйте параметры и прослеживайте один и тот же расчёт в таблице, схеме и геометрическом представлении.</p>
       </section>
 
+      <div class="lab-toolbar">
       <nav class="mode-switch" aria-label="Режим лабораторной работы">
         <button class="mode-button is-active" data-mode="lab1" aria-pressed="true">Лабораторная 1 <span>единичные веса</span></button>
         <button class="mode-button" data-mode="lab2" aria-pressed="false">Лабораторная 2 <span>веса и bias</span></button>
         <button class="mode-button" data-mode="lab3" aria-pressed="false">Лабораторная 3 <span>дельта-правило</span></button>
       </nav>
+      <button class="outline-button" type="button" id="resetLab" title="Вернуть исходные настройки текущей лабораторной">Сбросить</button>
+      </div>
 
       <div id="training" hidden>
         <form id="trainingForm" class="control-card card" autocomplete="off">
@@ -35,6 +38,21 @@
             <div><p class="eyebrow">ДЕЛЬТА-ПРАВИЛО ВИДРОУ — ХОФФА</p><h2>Обучите нейрон</h2></div>
             <button type="submit" class="train-button">Обучить</button>
           </div>
+          <div class="training-modes">
+            <label><input type="radio" name="trainingMode" value="standard" checked> По методичке</label>
+            <label><input type="radio" name="trainingMode" value="experiment"> Эксперимент</label>
+          </div>
+          <fieldset id="experimentOptions" hidden disabled>
+            <legend>Дополнительные условия</legend>
+            <div class="experiment-controls">
+              <label><input type="checkbox" name="randomStart" checked> Случайные веса и BIAS</label>
+              <label><input type="checkbox" name="shuffle" checked> Перемешивать каждую эпоху</label>
+              <label>Номер эксперимента <input type="text" inputmode="numeric" name="seed" value="42" id="experimentSeed"></label>
+              <button type="button" id="newSeed" class="outline-button">Следующий номер</button>
+            </div>
+            <p>Случайные веса и BIAS лежат в диапазоне от −0,5 до 0,5. Номер позволяет повторить те же условия. Меняйте η при одном номере, чтобы сравнить скорость обучения.</p>
+            <p id="xorHint" hidden>Для двух входов XOR даёт 1, когда входы различаются. Для большего числа входов — когда число единиц нечётное. Один пороговый нейрон не может разделить эти классы линейной границей. Обучение дойдёт до лимита.</p>
+          </fieldset>
           <div class="controls-grid">
             <div class="control-field">
               <div class="field-heading"><label for="trainFunction">Логическая задача</label></div>
@@ -55,7 +73,7 @@
             <div class="control-field">
               <div class="field-heading"><label for="trainLimit">Лимит эпох</label></div>
               <input id="trainLimit" name="maxEpochs" type="text" inputmode="numeric" value="100">
-              <small>Целое число от 1</small>
+              <small id="limitHint">Целое число от 1</small>
             </div>
           </div>
           <div id="trainError" class="input-error" role="alert" hidden></div>
@@ -80,6 +98,7 @@
             <section class="card detail-card">
               <div class="section-heading"><div><p class="eyebrow">РЕЗУЛЬТАТ</p><h2>Итоговые веса</h2></div></div>
               <div id="finalWeights"></div>
+              <p id="initialWeights" hidden></p>
               <p id="firstPerfect"></p>
               <p>Смещение w₀ (BIAS) обучается вместе с весами входов. Проверка использует один набор весов для всех строк.</p>
             </section>
@@ -88,8 +107,8 @@
             <p>Ошибки за проход считаются до каждого обновления весов. В последнем столбце показаны ошибки при повторной проверке с весами конца эпохи.</p>
             <div id="trainHistory" class="table-wrap"></div>
           </details>
-          <details class="card" open><summary>Проверка всех входов и сравнение с ЛР2</summary>
-            <p>Сравните выход y с эталоном d и ручным примером A из ЛР2 для той же задачи. Разные веса могут давать одинаковые ответы.</p>
+          <details class="card" open><summary id="checkTitle">Проверка всех входов и сравнение с ЛР2</summary>
+            <p id="checkInfo">Сравните выход y с эталоном d и ручным примером A из ЛР2 для той же задачи. Разные веса могут давать одинаковые ответы.</p>
             <div id="trainCheck" class="table-wrap"></div>
           </details>
           <details class="card"><summary>Первые шаги обучения</summary>
@@ -98,7 +117,7 @@
           </details>
           <section class="card table-card">
             <div class="section-heading"><h2>Сравнение запусков</h2><button class="outline-button" type="button" id="clearRuns">Очистить список</button></div>
-            <p>Попробуйте η = 0,1, 0,2 и 1 при одинаковых остальных настройках. При старте с нулей и фиксированном порядке примеров η меняет масштаб весов. Знак суммы и последовательность ошибок сохраняются.</p>
+            <p id="runHint">Попробуйте η = 0,1, 0,2 и 1 при одинаковых остальных настройках. При старте с нулей и фиксированном порядке примеров η меняет масштаб весов. Знак суммы и последовательность ошибок сохраняются.</p>
             <div id="trainRuns" class="table-wrap"></div>
           </section>
         </div>

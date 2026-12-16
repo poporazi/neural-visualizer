@@ -91,3 +91,45 @@ test('Lab 3: reject invalid settings before training', () => {
     for (const value of values) assert.throws(() => trainLab3({ ...and, [field]: value }), { name: InputError.name, field });
   }
 });
+
+test('XOR is experimental only and never reaches perfect classification', () => {
+  for (const inputCount of [2, 3, 4, 5]) {
+    const result = trainLab3({ experimental: true, functionId: 'XOR', inputCount,
+      randomStart: true, shuffle: true, maxEpochs: 30 });
+    assert.equal(result.firstPerfectEpoch, null);
+    assert.equal(result.stopReason, 'limit');
+    assert.equal(result.comparison, null);
+    assert.equal(result.epochs, 30);
+    assert.ok(result.history.every(h => h.errors > 0 && h.mismatches > 0));
+    assert.deepEqual(result.rows.slice(0, 4).map(r => r.expected), [0, 1, 1, 0]);
+  }
+});
+
+test('experimental order is reproducible and includes every example once per pass', () => {
+  const config = { ...and, inputCount: 4, experimental: true, seed: 83, randomStart: true, shuffle: true };
+  const result = trainLab3(config);
+  assert.deepEqual(result, trainLab3(config));
+  assert.notDeepEqual(result.initial, trainLab3({ ...config, seed: 84 }).initial);
+  assert.equal(result.stopReason, 'converged');
+  const indices = result.steps.map(step => step.index);
+  assert.deepEqual(indices, trainLab3({ ...config, randomStart: false }).steps.map(step => step.index));
+  assert.notDeepEqual(indices.slice(0, 16), indices.slice(16));
+  for (const offset of [0, 16]) {
+    assert.deepEqual(indices.slice(offset, offset + 16).sort((a,b) => a-b), result.rows.map(r => r.index));
+  }
+  assert.deepEqual(trainLab3({ ...and, shuffle: true, randomStart: true }), trainLab3(and));
+  assert.throws(() => trainLab3({ ...config, seed: 0 }), InputError);
+  assert.throws(() => trainLab3({ ...config, maxEpochs: 1001 }), InputError);
+});
+
+test('fixed starting weights expose the effect of η with the same shuffle sequence', () => {
+  const config = { ...and, experimental: true, randomStart: true, shuffle: true, seed: 42 };
+  const slow = trainLab3({ ...config, eta: .001 });
+  const fast = trainLab3({ ...config, eta: .1 });
+  assert.deepEqual(slow.initial, fast.initial);
+  assert.deepEqual(slow.steps.map(s => s.index), fast.steps.map(s => s.index));
+  assert.equal(slow.stopReason, 'limit');
+  assert.equal(slow.mismatches, 2);
+  assert.equal(fast.epochs, 8);
+  assert.equal(fast.mismatches, 0);
+});
