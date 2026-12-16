@@ -14,3 +14,94 @@
 @media(max-width:560px){.app-footer{flex-direction:column;gap:14px}.footer-author{text-align:left}}
 
 .control-field[hidden]{display:none}
+
+/* Training views */
+:is(#training,#sigmoid) .controls-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.train-button{background:var(--blue);color:white;border:0;border-radius:9px;padding:11px 26px;font-size:12px;font-weight:700}
+.train-button:hover{background:#405ce0}
+:is(#training,#sigmoid) small{color:#697689}
+:is(#training,#sigmoid) [aria-invalid]{border-color:var(--coral)}
+:is(#previousRun,#sigPrevious){font-size:12px;color:#945b14;margin:14px 0}
+:is(#trainResults,#sigResults) .card p{color:#647287;font-size:12px;line-height:1.55;margin:12px 0 0}
+:is(#trainResults,#sigResults) details,:is(#trainResults,#sigResults)>.table-card{margin-top:14px}
+:is(#trainResults,#sigResults) details{padding:16px 20px}
+:is(#trainResults,#sigResults) summary{cursor:pointer;font-weight:700;font-size:14px}
+:is(#trainResults,#sigResults) .table-wrap{max-height:365px}
+:is(#trainResults,#sigResults) tbody tr{cursor:default}
+:is(#trainResults,#sigResults) th{position:sticky;top:0;background:#f6f8fc;font-size:11px;color:#536074}
+:is(#trainResults,#sigResults) td{font-size:11px}
+:is(#trainResults,#sigResults) .train-miss{color:#b84744;font-weight:700}
+:is(#trainResults,#sigResults) button:disabled{opacity:.6;cursor:default}
+:is(#finalWeights,#sigWeights){display:flex;flex-wrap:wrap;gap:7px;margin:18px 0}
+:is(#finalWeights,#sigWeights) span{padding:8px 10px;border-radius:7px;font:12px var(--mono);background:var(--blue-soft);color:#384eb4;overflow-wrap:anywhere}
+:is(#trainResults,#sigResults) :is(#firstPerfect,#sigPerfect){font-weight:700;color:var(--ink)}
+#errorBars{display:flex;align-items:end;gap:6px;overflow-x:auto;margin-top:16px}
+#errorBars div{flex:1;min-width:20px;text-align:center;font:11px var(--mono);color:#344056}
+#errorBars i{display:block;background:var(--blue);max-width:48px;min-height:2px;margin:6px auto 0;border-radius:4px 4px 0 0}
+#errorBars span{display:block;border-top:1px solid var(--line);padding-top:6px;color:#647287}
+@media(max-width:850px){
+  :is(#training,#sigmoid) .controls-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mode-button span{display:block;margin:3px 0 0}
+}
+@media(max-width:560px){
+  .mode-button{padding:8px 3px}
+  .train-button{padding:10px 14px}
+  :is(#training,#sigmoid) .field-heading{white-space:normal;height:24px}
+  :is(#training,#sigmoid) .equation-row{grid-template-columns:1fr}
+  :is(#training,#sigmoid) .equation{flex-direction:row;align-items:center;justify-content:space-between}
+  :is(#training,#sigmoid) .equation strong{font-size:10px}
+  :is(#trainResults,#sigResults) details{padding:14px}
+  :is(#trainStatus,#sigStatus){flex-wrap:wrap}
+  :is(#trainStatus,#sigStatus)>div{flex-basis:100%}
+}
+
+:is(#trainResults,#sigResults) .workspace-grid>.card{min-width:0}
+
+.lab-toolbar,.training-modes,.experiment-controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lab-toolbar{justify-content:space-between;margin-bottom:18px;gap:8px}
+.lab-toolbar .mode-switch{margin:0}
+#resetLab,#newSeed{font-size:11px;padding:9px 14px}
+.training-modes,.experiment-controls{font-size:12px;color:#42516b;font-weight:600}
+.training-modes{margin:18px 0}
+.training-modes label,.experiment-controls label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.training-modes input,.experiment-controls input{accent-color:var(--blue);margin:0}
+#experimentOptions{min-width:0;margin:0 0 16px;padding:14px;background:#f6f8ff;border:1px solid #dfe5ff;border-radius:10px}
+#experimentOptions legend{font-size:11px;font-weight:700;color:#4055b8}
+#experimentOptions p{font-size:12px;line-height:1.55;margin:10px 0 0;color:#536074}
+#experimentOptions #xorHint{color:#884e12}
+#experimentSeed{width:78px;border:1px solid #cbd4ed;border-radius:6px;padding:8px;font:12px var(--mono)}
+#initialWeights,#trainSettings{overflow-wrap:anywhere}
+:is(#training,#sigmoid) [hidden],#manual [hidden]{display:none}
+@media(max-width:560px){
+  .lab-toolbar{justify-content:flex-end}
+  .training-modes,.experiment-controls{gap:10px;font-size:11px}
+  #resetLab{padding:7px 12px}
+}
+
+/* Lab 4 */
+#sigmoid .controls-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+#sigmoid .equation-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+#sigmoid .equation strong{white-space:normal;overflow:visible}
+#sigProgress{font-size:12px;color:#4055b8}
+#sigSettings{overflow-wrap:anywhere}
+#sigMse{display:block;margin-top:12px;font:700 25px var(--mono);letter-spacing:-1px;color:#435bd4}
+#sigResults h3{margin:18px 0 0;font-size:13px}
+#sigWeights{margin:10px 0}
+#mseChart{display:block;width:100%;margin-top:8px;cursor:crosshair;font:12px var(--mono);fill:#526074}
+#sigPoint{display:block;font:11px/1.6 var(--mono);color:#4354b7;margin-top:6px}
+#sigPager{display:flex;align-items:center;justify-content:center;gap:12px;font:11px var(--mono);margin-top:10px}
+@media(max-width:1050px){
+  #sigmoid .controls-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mode-button span{display:block;margin:3px 0 0}
+}
+@media(max-width:740px){
+  #sigmoid .controls-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lab-toolbar .mode-switch{display:grid;grid-template-columns:repeat(2,1fr);flex:1}
+  .lab-toolbar .mode-button{padding:9px}
+}
+@media(max-width:560px){
+  #sigmoid .equation-row{grid-template-columns:1fr}
+  .lab-toolbar .mode-switch{flex-basis:100%}
+  #mseChart{font-size:15px}
+  #sigmoid .field-heading{white-space:normal}
+}

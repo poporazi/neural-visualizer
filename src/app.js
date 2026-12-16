@@ -1,3 +1,5 @@
+import { initLab4 } from './lab4-ui.js';
+import { initTraining } from './training-ui.js';
 import { InputError, enumerateBinaryInputs, formatNumber, parseFiniteNumber } from './domain.js';
 import { buildExperiment, lab2Preset } from './experiment.js';
 import { clipThresholdLine } from './geometry.js';
@@ -321,12 +323,47 @@ function setPreset(nextVariant = null) {
   $('#presetCaption').textContent = `Пример ${presetVariant === 0 ? 'A' : 'B'} по методичке для ${task === 'AND' ? 'И' : 'ИЛИ'}.`;
 }
 
+const intro = $('.intro > p:last-child');
+const originalIntro = intro.textContent;
+function resetManual() {
+  functionSelect.value = 'AND';
+  countSelect.value = countSlider.value = $('#inputCountValue').value = '2';
+  selectedIndex = 0;
+  $('.xor-card').open = false;
+  if (mode === 'lab2') setPreset(0);
+  else thresholdInput.value = String(defaultThreshold('AND', 2));
+  syncThresholdRange();
+  renderExperiment();
+  $('#manual .table-wrap').scrollLeft = 0;
+}
+
+const lab4 = initLab4(subscript);
+const resetLab = { lab4: lab4.reset, lab1: resetManual, lab2: resetManual, lab3: initTraining(subscript) };
+$('#resetLab').addEventListener('click', () => {
+  const active = $('.mode-button.is-active').dataset.mode;
+  resetLab[active]();
+});
+
 function setMode(nextMode) {
-  mode = nextMode;
   document.querySelectorAll('.mode-button').forEach((button) => {
-    const active = button.dataset.mode === mode;
+    const active = button.dataset.mode === nextMode;
     button.classList.toggle('is-active', active); button.setAttribute('aria-pressed', String(active));
   });
+  const sigmoid = nextMode === 'lab4';
+  const training = nextMode === 'lab3' || sigmoid;
+  if (!sigmoid) lab4.cancel();
+  $('#sigmoid').hidden = !sigmoid;
+  $('#training').hidden = nextMode !== 'lab3';
+  $('#manual').hidden = training;
+  $('.course-label').textContent = 'НЕЙРОННЫЕ СЕТИ · ТЕМА ' + (training ? '2' : '1');
+  $('.intro h1').textContent = training ? 'Как обучается нейрон' : 'Как работает формальный нейрон';
+  intro.textContent = sigmoid
+    ? 'Проследите, как меняется ошибка при обучении с нулевых весов. Сравните момент, когда нейрон правильно определил все классы, с моментом достижения порога MSE.'
+    : training
+    ? 'Выберите задачу и нажмите «Обучить». По методичке нейрон начинает с нулевых весов и проходит примеры по порядку. В эксперименте можно менять условия и исследовать XOR.'
+    : originalIntro;
+  if (training || mode === nextMode) return;
+  mode = nextMode;
   const weighted = mode === 'lab2';
   weightedControls.hidden = !weighted;
   $('#biasField').hidden = !weighted;
@@ -346,7 +383,10 @@ function setMode(nextMode) {
   renderExperiment();
 }
 
-document.querySelectorAll('.mode-button').forEach((button) => button.addEventListener('click', () => setMode(button.dataset.mode)));
+document.querySelectorAll('.mode-button').forEach((button) => button.addEventListener('click', () => {
+  setMode(button.dataset.mode);
+  history.replaceState(null, '', '#' + button.dataset.mode);
+}));
 functionSelect.addEventListener('change', () => {
   if (mode === 'lab1') thresholdInput.value = String(defaultThreshold(functionSelect.value, Number(countSelect.value)));
   else setPreset(0);
@@ -390,3 +430,9 @@ $('#inputCountValue').value = countSelect.value;
 rebuildWeightInputs(2, false);
 syncThresholdRange();
 renderExperiment();
+
+function openLinkedLab() {
+  if (/^#lab[1-4]$/.test(location.hash)) setMode(location.hash.slice(1));
+}
+window.addEventListener('hashchange', openLinkedLab);
+openLinkedLab();

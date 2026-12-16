@@ -23,10 +23,204 @@
         <p>Меняйте параметры и прослеживайте один и тот же расчёт в таблице, схеме и геометрическом представлении.</p>
       </section>
 
+      <div class="lab-toolbar">
       <nav class="mode-switch" aria-label="Режим лабораторной работы">
         <button class="mode-button is-active" data-mode="lab1" aria-pressed="true">Лабораторная 1 <span>единичные веса</span></button>
         <button class="mode-button" data-mode="lab2" aria-pressed="false">Лабораторная 2 <span>веса и bias</span></button>
+        <button class="mode-button" data-mode="lab3" aria-pressed="false">Лабораторная 3 <span>дельта-правило</span></button>
+        <button class="mode-button" data-mode="lab4" aria-pressed="false">Лабораторная 4 <span>сигмоида</span></button>
       </nav>
+      <button class="outline-button" type="button" id="resetLab" title="Вернуть исходные настройки текущей лабораторной">Сбросить</button>
+      </div>
+
+      <div id="training" hidden>
+        <form id="trainingForm" class="control-card card" autocomplete="off">
+          <div class="section-heading">
+            <div><p class="eyebrow">ДЕЛЬТА-ПРАВИЛО ВИДРОУ — ХОФФА</p><h2>Обучите нейрон</h2></div>
+            <button type="submit" class="train-button">Обучить</button>
+          </div>
+          <div class="training-modes">
+            <label><input type="radio" name="trainingMode" value="standard" checked> По методичке</label>
+            <label><input type="radio" name="trainingMode" value="experiment"> Эксперимент</label>
+          </div>
+          <fieldset id="experimentOptions" hidden disabled>
+            <legend>Дополнительные условия</legend>
+            <div class="experiment-controls">
+              <label><input type="checkbox" name="randomStart" checked> Случайные веса и BIAS</label>
+              <label><input type="checkbox" name="shuffle" checked> Перемешивать каждую эпоху</label>
+              <label>Номер эксперимента <input type="text" inputmode="numeric" name="seed" value="42" id="experimentSeed"></label>
+              <button type="button" id="newSeed" class="outline-button">Следующий номер</button>
+            </div>
+            <p>Случайные веса и BIAS лежат в диапазоне от −0,5 до 0,5. Номер позволяет повторить те же условия. Меняйте η при одном номере, чтобы сравнить скорость обучения.</p>
+            <p id="xorHint" hidden>Для двух входов XOR даёт 1, когда входы различаются. Для большего числа входов — когда число единиц нечётное. Один пороговый нейрон не может разделить эти классы линейной границей. Обучение дойдёт до лимита.</p>
+          </fieldset>
+          <div class="controls-grid">
+            <div class="control-field">
+              <div class="field-heading"><label for="trainFunction">Логическая задача</label></div>
+              <select id="trainFunction" name="functionId"><option value="AND">И · AND</option><option value="OR">ИЛИ · OR</option></select>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="trainCount">Количество входов</label></div>
+              <select id="trainCount" name="inputCount"><option>2</option><option>3</option><option>4</option><option>5</option></select>
+              <input id="trainCountSlider" class="range-control discrete-range" type="range" min="2" max="5" step="1" value="2" list="inputCountTicks" aria-label="Количество входов для обучения">
+              <div class="range-ticks" aria-hidden="true"><span>2</span><span>3</span><span>4</span><span>5</span></div>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="trainEta">Скорость обучения η</label></div>
+              <input id="trainEta" name="eta" type="text" inputmode="decimal" value="0,1" aria-describedby="etaHelp">
+              <input id="etaSlider" class="range-control" type="range" min="0.001" max="1" step="0.001" value="0.1" aria-label="Скорость обучения">
+              <small id="etaHelp">0 &lt; η ≤ 1</small>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="trainLimit">Лимит эпох</label></div>
+              <input id="trainLimit" name="maxEpochs" type="text" inputmode="numeric" value="100">
+              <small id="limitHint">Целое число от 1</small>
+            </div>
+          </div>
+          <div id="trainError" class="input-error" role="alert" hidden></div>
+          <div class="equation-row">
+            <div class="equation"><span class="equation-label">Сумма при x₀ = 1</span><strong>S = w₀ + Σᵢ₌₁ⁿ wᵢxᵢ</strong></div>
+            <div class="equation"><span class="equation-label">Активация</span><strong>y = 1 при S ≥ 0, иначе 0</strong></div>
+            <div class="equation"><span class="equation-label">После каждого примера</span><strong>Δwᵢ = η(d − y)xᵢ</strong></div>
+          </div>
+        </form>
+        <p id="previousRun" hidden>Настройки изменились. Ниже показан предыдущий запуск. Нажмите «Обучить», чтобы пересчитать.</p>
+        <div id="trainResults" hidden>
+          <div class="validation-panel" id="trainStatus" role="status">
+            <div><strong id="trainOutcome"></strong><p id="trainSettings"></p></div>
+            <span class="mismatch-count" id="trainAccuracy"></span>
+          </div>
+          <div class="workspace-grid">
+            <section class="card table-card">
+              <div class="section-heading"><div><p class="eyebrow">ХОД ОБУЧЕНИЯ</p><h2>Ошибки за эпоху</h2></div></div>
+              <div id="errorBars" role="img"></div>
+              <p>Числа под столбцами обозначают эпохи. Одна эпоха — проход по всем наборам входов. Обучение завершается после прохода без ошибок или по лимиту.</p>
+            </section>
+            <section class="card detail-card">
+              <div class="section-heading"><div><p class="eyebrow">РЕЗУЛЬТАТ</p><h2>Итоговые веса</h2></div></div>
+              <div id="finalWeights"></div>
+              <p id="initialWeights" hidden></p>
+              <p id="firstPerfect"></p>
+              <p>Смещение w₀ (BIAS) обучается вместе с весами входов. Проверка использует один набор весов для всех строк.</p>
+            </section>
+          </div>
+          <details class="card" open><summary>История весов по эпохам</summary>
+            <p>Ошибки за проход считаются до каждого обновления весов. В последнем столбце показаны ошибки при повторной проверке с весами конца эпохи.</p>
+            <div id="trainHistory" class="table-wrap"></div>
+          </details>
+          <details class="card" open><summary id="checkTitle">Проверка всех входов и сравнение с ЛР2</summary>
+            <p id="checkInfo">Сравните выход y с эталоном d и ручным примером A из ЛР2 для той же задачи. Разные веса могут давать одинаковые ответы.</p>
+            <div id="trainCheck" class="table-wrap"></div>
+          </details>
+          <details class="card"><summary>Первые шаги обучения</summary>
+            <p>Для первых двух эпох приведены сумма S и выход y до обновления, ошибка e = d − y, поправки и новые веса в порядке от w₀ до wₙ.</p>
+            <div id="trainSteps" class="table-wrap"></div>
+          </details>
+          <section class="card table-card">
+            <div class="section-heading"><h2>Сравнение запусков</h2><button class="outline-button" type="button" id="clearRuns">Очистить список</button></div>
+            <p id="runHint">Попробуйте η = 0,1, 0,2 и 1 при одинаковых остальных настройках. При старте с нулей и фиксированном порядке примеров η меняет масштаб весов. Знак суммы и последовательность ошибок сохраняются.</p>
+            <div id="trainRuns" class="table-wrap"></div>
+          </section>
+        </div>
+      </div>
+
+      <div id="sigmoid" hidden>
+        <form id="sigForm" class="control-card card" autocomplete="off">
+          <div class="section-heading">
+            <div><p class="eyebrow">РАСШИРЕННОЕ ДЕЛЬТА-ПРАВИЛО</p><h2>Обучите нейрон с сигмоидой</h2></div>
+            <button type="submit" class="train-button" id="sigStart">Обучить</button>
+          </div>
+          <div class="controls-grid">
+            <div class="control-field">
+              <div class="field-heading"><label for="sigFunction">Логическая задача</label></div>
+              <select id="sigFunction" name="functionId"><option value="AND">И · AND</option><option value="OR">ИЛИ · OR</option></select>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="sigCount">Количество входов</label></div>
+              <select id="sigCount" name="inputCount"><option>2</option><option>3</option><option>4</option><option>5</option></select>
+              <input id="sigCountSlider" class="range-control discrete-range" type="range" min="2" max="5" step="1" value="2" list="inputCountTicks" aria-label="Количество входов для обучения">
+              <div class="range-ticks" aria-hidden="true"><span>2</span><span>3</span><span>4</span><span>5</span></div>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="sigEta">Скорость обучения η</label></div>
+              <input id="sigEta" name="eta" type="text" inputmode="decimal" value="0,5" aria-describedby="sigEtaHelp">
+              <input id="sigEtaSlider" class="range-control" type="range" min="0.001" max="2" step="0.001" value="0.5" aria-label="Скорость обучения">
+              <small id="sigEtaHelp">0 &lt; η ≤ 2</small>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="sigLimit">Лимит эпох</label></div>
+              <input id="sigLimit" name="maxEpochs" type="text" inputmode="numeric" value="1000">
+              <small id="sigLimitHint">От 1 до 100 000</small>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="sigStop">Порог MSE</label></div>
+              <input id="sigStop" name="mseStop" type="text" inputmode="decimal" value="0,01">
+              <small>Остановка при MSE ниже порога</small>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="sigInterval">Шаг таблицы, эпох</label></div>
+              <input id="sigInterval" name="interval" type="text" inputmode="numeric" value="50">
+              <small>График учитывает каждую эпоху</small>
+            </div>
+          </div>
+          <div id="sigError" class="input-error" role="alert" hidden></div>
+          <div class="equation-row">
+            <div class="equation"><span class="equation-label">Сигмоида</span><strong>y = 1 / (1 + exp(−S))</strong></div>
+            <div class="equation"><span class="equation-label">Сигнал ошибки</span><strong>δ = (d − y) · y · (1 − y)</strong></div>
+            <div class="equation"><span class="equation-label">После каждого примера</span><strong>Δwᵢ = η · δ · xᵢ</strong></div>
+          </div>
+        </form>
+        <p id="sigProgress" role="status" hidden></p>
+        <p id="sigPrevious" hidden>Настройки изменились. Ниже показан предыдущий запуск.</p>
+        <div id="sigResults" hidden>
+          <div class="validation-panel" id="sigStatus" role="status">
+            <div><strong id="sigOutcome"></strong><p id="sigSettings"></p></div>
+            <span class="mismatch-count" id="sigAccuracy"></span>
+          </div>
+          <div class="workspace-grid">
+            <section class="card table-card">
+              <div class="section-heading"><div><p class="eyebrow">ХОД ОБУЧЕНИЯ</p><h2>Среднеквадратичная ошибка</h2></div></div>
+              <svg id="mseChart" role="img" aria-label="MSE по эпохам"></svg>
+              <input id="sigCursor" class="range-control" type="range" min="1" step="1" aria-label="Выбрать эпоху на графике">
+              <output id="sigPoint" for="sigCursor"></output>
+              <p id="sigLegend"></p>
+            </section>
+            <section class="card detail-card">
+              <div class="section-heading"><div><p class="eyebrow">РЕЗУЛЬТАТ</p><h2>Итоговая MSE</h2></div></div>
+              <strong id="sigMse"></strong>
+              <p id="sigPerfect"></p>
+              <h3>Итоговые веса и BIAS (w₀)</h3>
+              <div id="sigWeights"></div>
+              <p>MSE — среднее значение (d − y)² для всех входов с весами конца эпохи. Даже при верных классах выход y может отличаться от эталона d.</p>
+            </section>
+          </div>
+          <section class="card table-card">
+            <div class="section-heading"><h2>Сравнение с ЛР3</h2></div>
+            <p>Обе модели начинают с нулевых весов и проходят одинаковые примеры по порядку. Сравните первую эпоху со всеми верными классами. Условие остановки у каждой модели своё.</p>
+            <div class="table-wrap" id="sigBaseline"></div>
+          </section>
+          <details class="card" open><summary>История обучения</summary>
+            <p id="sigFrequency"></p>
+            <div id="sigHistory" class="table-wrap"></div>
+            <div id="sigPager" hidden><button class="outline-button" id="sigBack">Назад</button><span id="sigPage"></span><button class="outline-button" id="sigNext">Далее</button></div>
+          </details>
+          <details class="card" open><summary>Проверка всех входов</summary>
+            <p>Класс равен 1 при y ≥ 0,5. Для сравнения с эталоном используется выход до округления.</p>
+            <div id="sigCheck" class="table-wrap"></div>
+          </details>
+          <details class="card"><summary>Первые два шага обучения</summary>
+            <p>Сумма S и выход y рассчитаны до обновления. Поправки и новые веса начинаются со смещения w₀ при x₀ = 1.</p>
+            <div id="sigSteps" class="table-wrap"></div>
+          </details>
+          <section class="card table-card">
+            <div class="section-heading"><h2>Сравнение запусков</h2><button class="outline-button" id="sigClear">Очистить список</button></div>
+            <p>Сравните η = 0,1, 0,5 и 1 при одинаковых задаче, числе входов, лимите и пороге MSE.</p>
+            <div id="sigRuns" class="table-wrap"></div>
+          </section>
+        </div>
+      </div>
+
+      <div id="manual">
 
       <section class="control-card card">
         <div class="section-heading">
@@ -103,6 +297,8 @@
         <summary><span><b>XOR</b> Почему одного порогового нейрона недостаточно?</span><span class="summary-plus" aria-hidden="true">+</span></summary>
         <div class="xor-content"><p>Классы XOR расположены по диагонали. Одна прямая (линейная граница одного порогового нейрона) не может отделить обе точки класса 1 от обеих точек класса 0.</p><div id="xorDemo"></div><p class="xor-note">Эта демонстрация объясняет ограничение однослойной модели; XOR не включён в проверку лабораторных работ.</p></div>
       </details>
+
+      </div>
 
       <footer class="app-footer">
         <div class="footer-project">
