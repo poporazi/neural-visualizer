@@ -26,7 +26,85 @@
       <nav class="mode-switch" aria-label="Режим лабораторной работы">
         <button class="mode-button is-active" data-mode="lab1" aria-pressed="true">Лабораторная 1 <span>единичные веса</span></button>
         <button class="mode-button" data-mode="lab2" aria-pressed="false">Лабораторная 2 <span>веса и bias</span></button>
+        <button class="mode-button" data-mode="lab3" aria-pressed="false">Лабораторная 3 <span>дельта-правило</span></button>
       </nav>
+
+      <div id="training" hidden>
+        <form id="trainingForm" class="control-card card" autocomplete="off">
+          <div class="section-heading">
+            <div><p class="eyebrow">ДЕЛЬТА-ПРАВИЛО ВИДРОУ — ХОФФА</p><h2>Обучите нейрон</h2></div>
+            <button type="submit" class="train-button">Обучить</button>
+          </div>
+          <div class="controls-grid">
+            <div class="control-field">
+              <div class="field-heading"><label for="trainFunction">Логическая задача</label></div>
+              <select id="trainFunction" name="functionId"><option value="AND">И · AND</option><option value="OR">ИЛИ · OR</option></select>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="trainCount">Количество входов</label></div>
+              <select id="trainCount" name="inputCount"><option>2</option><option>3</option><option>4</option><option>5</option></select>
+              <input id="trainCountSlider" class="range-control discrete-range" type="range" min="2" max="5" step="1" value="2" list="inputCountTicks" aria-label="Количество входов для обучения">
+              <div class="range-ticks" aria-hidden="true"><span>2</span><span>3</span><span>4</span><span>5</span></div>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="trainEta">Скорость обучения η</label></div>
+              <input id="trainEta" name="eta" type="text" inputmode="decimal" value="0,1" aria-describedby="etaHelp">
+              <input id="etaSlider" class="range-control" type="range" min="0.001" max="1" step="0.001" value="0.1" aria-label="Скорость обучения">
+              <small id="etaHelp">0 &lt; η ≤ 1</small>
+            </div>
+            <div class="control-field">
+              <div class="field-heading"><label for="trainLimit">Лимит эпох</label></div>
+              <input id="trainLimit" name="maxEpochs" type="text" inputmode="numeric" value="100">
+              <small>Целое число от 1</small>
+            </div>
+          </div>
+          <div id="trainError" class="input-error" role="alert" hidden></div>
+          <div class="equation-row">
+            <div class="equation"><span class="equation-label">Сумма при x₀ = 1</span><strong>S = w₀ + Σᵢ₌₁ⁿ wᵢxᵢ</strong></div>
+            <div class="equation"><span class="equation-label">Активация</span><strong>y = 1 при S ≥ 0, иначе 0</strong></div>
+            <div class="equation"><span class="equation-label">После каждого примера</span><strong>Δwᵢ = η(d − y)xᵢ</strong></div>
+          </div>
+        </form>
+        <p id="previousRun" hidden>Настройки изменились. Ниже показан предыдущий запуск. Нажмите «Обучить», чтобы пересчитать.</p>
+        <div id="trainResults" hidden>
+          <div class="validation-panel" id="trainStatus" role="status">
+            <div><strong id="trainOutcome"></strong><p id="trainSettings"></p></div>
+            <span class="mismatch-count" id="trainAccuracy"></span>
+          </div>
+          <div class="workspace-grid">
+            <section class="card table-card">
+              <div class="section-heading"><div><p class="eyebrow">ХОД ОБУЧЕНИЯ</p><h2>Ошибки за эпоху</h2></div></div>
+              <div id="errorBars" role="img"></div>
+              <p>Числа под столбцами обозначают эпохи. Одна эпоха — проход по всем наборам входов. Обучение завершается после прохода без ошибок или по лимиту.</p>
+            </section>
+            <section class="card detail-card">
+              <div class="section-heading"><div><p class="eyebrow">РЕЗУЛЬТАТ</p><h2>Итоговые веса</h2></div></div>
+              <div id="finalWeights"></div>
+              <p id="firstPerfect"></p>
+              <p>Смещение w₀ (BIAS) обучается вместе с весами входов. Проверка использует один набор весов для всех строк.</p>
+            </section>
+          </div>
+          <details class="card" open><summary>История весов по эпохам</summary>
+            <p>Ошибки за проход считаются до каждого обновления весов. В последнем столбце показаны ошибки при повторной проверке с весами конца эпохи.</p>
+            <div id="trainHistory" class="table-wrap"></div>
+          </details>
+          <details class="card" open><summary>Проверка всех входов и сравнение с ЛР2</summary>
+            <p>Сравните выход y с эталоном d и ручным примером A из ЛР2 для той же задачи. Разные веса могут давать одинаковые ответы.</p>
+            <div id="trainCheck" class="table-wrap"></div>
+          </details>
+          <details class="card"><summary>Первые шаги обучения</summary>
+            <p>Для первых двух эпох приведены сумма S и выход y до обновления, ошибка e = d − y, поправки и новые веса в порядке от w₀ до wₙ.</p>
+            <div id="trainSteps" class="table-wrap"></div>
+          </details>
+          <section class="card table-card">
+            <div class="section-heading"><h2>Сравнение запусков</h2><button class="outline-button" type="button" id="clearRuns">Очистить список</button></div>
+            <p>Попробуйте η = 0,1, 0,2 и 1 при одинаковых остальных настройках. При старте с нулей и фиксированном порядке примеров η меняет масштаб весов. Знак суммы и последовательность ошибок сохраняются.</p>
+            <div id="trainRuns" class="table-wrap"></div>
+          </section>
+        </div>
+      </div>
+
+      <div id="manual">
 
       <section class="control-card card">
         <div class="section-heading">
@@ -103,6 +181,8 @@
         <summary><span><b>XOR</b> Почему одного порогового нейрона недостаточно?</span><span class="summary-plus" aria-hidden="true">+</span></summary>
         <div class="xor-content"><p>Классы XOR расположены по диагонали. Одна прямая (линейная граница одного порогового нейрона) не может отделить обе точки класса 1 от обеих точек класса 0.</p><div id="xorDemo"></div><p class="xor-note">Эта демонстрация объясняет ограничение однослойной модели; XOR не включён в проверку лабораторных работ.</p></div>
       </details>
+
+      </div>
 
       <footer class="app-footer">
         <div class="footer-project">

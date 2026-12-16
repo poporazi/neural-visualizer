@@ -1,3 +1,4 @@
+import { initTraining } from './training-ui.js';
 import { InputError, enumerateBinaryInputs, formatNumber, parseFiniteNumber } from './domain.js';
 import { buildExperiment, lab2Preset } from './experiment.js';
 import { clipThresholdLine } from './geometry.js';
@@ -321,12 +322,25 @@ function setPreset(nextVariant = null) {
   $('#presetCaption').textContent = `Пример ${presetVariant === 0 ? 'A' : 'B'} по методичке для ${task === 'AND' ? 'И' : 'ИЛИ'}.`;
 }
 
+const intro = $('.intro > p:last-child');
+const originalIntro = intro.textContent;
+initTraining(subscript);
+
 function setMode(nextMode) {
-  mode = nextMode;
   document.querySelectorAll('.mode-button').forEach((button) => {
-    const active = button.dataset.mode === mode;
+    const active = button.dataset.mode === nextMode;
     button.classList.toggle('is-active', active); button.setAttribute('aria-pressed', String(active));
   });
+  const training = nextMode === 'lab3';
+  $('#training').hidden = !training;
+  $('#manual').hidden = training;
+  $('.course-label').textContent = 'НЕЙРОННЫЕ СЕТИ · ТЕМА ' + (training ? '2' : '1');
+  $('.intro h1').textContent = training ? 'Как обучается нейрон' : 'Как работает формальный нейрон';
+  intro.textContent = training
+    ? 'Выберите задачу и нажмите «Обучить». Каждый запуск начинается с нулевых весов. Нейрон перебирает наборы от всех нулей до всех единиц. После каждой ошибки он меняет веса.'
+    : originalIntro;
+  if (training || mode === nextMode) return;
+  mode = nextMode;
   const weighted = mode === 'lab2';
   weightedControls.hidden = !weighted;
   $('#biasField').hidden = !weighted;
@@ -390,3 +404,5 @@ $('#inputCountValue').value = countSelect.value;
 rebuildWeightInputs(2, false);
 syncThresholdRange();
 renderExperiment();
+
+if (location.hash === '#lab3') setMode('lab3');

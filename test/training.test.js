@@ -88,6 +88,6 @@ test('Lab 3: reject invalid settings before training', () => {
     eta: [0, -1, 1.01, '', 'abc', NaN, Infinity],
     maxEpochs: [0, -1, 1.5, '', Infinity, Number.MAX_SAFE_INTEGER + 1],
   })) {
-    for (const value of values) assert.throws(() => trainLab3({ ...and, [field]: value }), InputError);
+    for (const value of values) assert.throws(() => trainLab3({ ...and, [field]: value }), { name: InputError.name, field });
   }
 });

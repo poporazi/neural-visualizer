@@ -2,18 +2,27 @@ import { InputError, LOGICAL_FUNCTIONS, Neuron, enumerateBinaryInputs, parseFini
 import { buildExperiment, lab2Preset } from './experiment.js';
 
 function readSettings({ functionId, inputCount, eta = .1, maxEpochs = 100 }) {
-  if (!['AND', 'OR'].includes(functionId)) throw new InputError('Для обучения выберите AND или OR.');
-  inputCount = parseFiniteNumber(inputCount, 'Количество входов');
-  eta = parseFiniteNumber(eta, 'Скорость обучения η');
-  maxEpochs = parseFiniteNumber(maxEpochs, 'Лимит эпох');
-  if (!Number.isInteger(inputCount) || inputCount < 2 || inputCount > 5) {
-    throw new InputError('Количество входов должно быть целым числом от 2 до 5.');
+  let field = 'functionId';
+  try {
+    if (!['AND', 'OR'].includes(functionId)) throw new InputError('Для обучения выберите AND или OR.');
+    field = 'inputCount';
+    inputCount = parseFiniteNumber(inputCount, 'Количество входов');
+    if (!Number.isInteger(inputCount) || inputCount < 2 || inputCount > 5) {
+      throw new InputError('Количество входов должно быть целым числом от 2 до 5.');
+    }
+    field = 'eta';
+    eta = parseFiniteNumber(eta, 'Скорость обучения η');
+    if (eta <= 0 || eta > 1) throw new InputError('Скорость обучения должна удовлетворять 0 < η ≤ 1.');
+    field = 'maxEpochs';
+    maxEpochs = parseFiniteNumber(maxEpochs, 'Лимит эпох');
+    if (!Number.isSafeInteger(maxEpochs) || maxEpochs < 1) {
+      throw new InputError('Лимит эпох должен быть положительным целым числом в безопасном диапазоне.');
+    }
+    return { functionId, inputCount, eta, maxEpochs };
+  } catch (error) {
+    if (error instanceof InputError) error.field = field;
+    throw error;
   }
-  if (eta <= 0 || eta > 1) throw new InputError('Скорость обучения должна удовлетворять 0 < η ≤ 1.');
-  if (!Number.isSafeInteger(maxEpochs) || maxEpochs < 1) {
-    throw new InputError('Лимит эпох должен быть положительным целым числом в безопасном диапазоне.');
-  }
-  return { functionId, inputCount, eta, maxEpochs };
 }
 
 // With zero initialization every weight is an integer multiple of positive η.
