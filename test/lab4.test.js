@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { InputError, Sigmoid } from '../src/domain.js';
-import { lab4Progress, lab4Epochs, trainLab3, trainLab4 } from '../src/training.js';
+import { activationAt, lab4Progress, lab4Epochs, trainLab3, trainLab4 } from '../src/training.js';
 
 const and = { functionId: 'AND', inputCount: 2 };
 const close = (actual, expected, tolerance = 1e-9) =>
@@ -155,4 +155,19 @@ test('Lab 4: paused UI collection returns the same final result and supports can
   cancelled.next();
   cancelled.return();
   assert.deepEqual(cancelled.next(), { done: true, value: undefined });
+});
+
+test('tangent uses the selected sample and the exact weights even between table entries', () => {
+  const result = trainLab4({ ...and, maxEpochs: 51, interval: 50 });
+  for (const h of result.history) {
+    let squared = 0;
+    for (const { inputs, expected } of result.rows) {
+      const { sum, output, slope } = activationAt(h, inputs);
+      close(sum, h.bias + inputs[0] * h.weights[0] + inputs[1] * h.weights[1]);
+      close(slope, (Sigmoid.calculate(sum + 1e-5) - Sigmoid.calculate(sum - 1e-5)) / 2e-5);
+      squared += (output - expected) ** 2;
+    }
+    close(h.mse, squared / 4);
+  }
+  assert.deepEqual(result.tableHistory.map(h => h.epoch), [50, 51]);
 });

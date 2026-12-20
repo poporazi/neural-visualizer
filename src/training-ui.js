@@ -1,3 +1,4 @@
+import { drawErrors } from './learning-charts.js';
 import { formatNumber, InputError, parseFiniteNumber } from './domain.js';
 import { trainLab3, EXPERIMENT_LIMIT } from './training.js';
 
@@ -68,6 +69,7 @@ function renderResult(result, subscript) {
     return label;
   }));
   renderBars(history);
+  drawErrors(history);
   table($('#trainHistory'), ['Эпоха', ...weights, 'Ошибок за проход', 'Ошибок при проверке'],
     history.map(h => [h.epoch, ...[h.bias, ...h.weights].map(formatNumber), h.errors, h.mismatches]));
   $('#checkTitle').textContent = comparison ? 'Проверка всех входов и сравнение с ЛР2' : 'Проверка XOR';

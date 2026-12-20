@@ -1,3 +1,4 @@
+import { activationChart } from './learning-charts.js';
 import { InputError, formatNumber, parseFiniteNumber } from './domain.js';
 import { lab4Progress } from './training.js';
 import { bindSliders, table } from './training-ui.js';
@@ -7,7 +8,7 @@ const fmt = value => formatNumber(Number(value.toPrecision(7)));
 const vector = values => '(' + values.map(fmt).join('; ') + ')';
 const pageSize = 100;
 
-function drawCurve(history, threshold) {
+function drawCurve(history, threshold, updateActivation) {
   const svg = $('mseChart');
   const cursor = $('sigCursor');
   const count = history.length;
@@ -33,7 +34,7 @@ function drawCurve(history, threshold) {
     parts.push(`<path d="M${left} ${y(threshold)}H${right}" stroke="#bd6b16" stroke-width="1.5" stroke-dasharray="6 4"/>`);
   }
   $('sigLegend').textContent = threshold <= ceiling
-    ? 'Сплошная линия — MSE, пунктир — порог ' + formatNumber(threshold) + '. Выберите эпоху на графике или ползунком.'
+    ? 'Сплошная линия — MSE, пунктир — порог ' + formatNumber(threshold) + '. Ведите по графику или двигайте ползунок.'
     : 'Порог ' + formatNumber(threshold) + ' выше шкалы графика. Условие остановки выполнено на первой эпохе.';
   if (count === 1) {
     $('sigLegend').textContent = 'Обучение завершилось за одну эпоху. На графике показано одно значение MSE.';
@@ -45,6 +46,7 @@ function drawCurve(history, threshold) {
   function select(epoch) {
     const h = history[epoch - 1];
     cursor.value = epoch;
+    updateActivation(h);
     $('sigDot').setAttribute('cx', x(epoch));
     $('sigDot').setAttribute('cy', y(h.mse));
     $('sigGuide').setAttribute('x1', x(epoch));
@@ -52,7 +54,7 @@ function drawCurve(history, threshold) {
     $('sigPoint').textContent = `Эпоха ${epoch} · MSE ${fmt(h.mse)} · ошибок ${h.mismatches}`;
   }
   cursor.oninput = () => select(cursor.valueAsNumber);
-  svg.onpointerdown = event => {
+  svg.onpointermove = svg.onpointerdown = event => {
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
     const ratio = Math.max(0, Math.min(1, (point.x - left) / (right - left)));
     select(1 + Math.round(ratio * (count - 1)));
@@ -101,7 +103,7 @@ function render(result, subscript, runs) {
     label.title = formatNumber(w);
     return label;
   }));
-  drawCurve(result.history, mseStop);
+  drawCurve(result.history, mseStop, activationChart(result, fmt));
   showHistory(result.tableHistory, weights, interval);
   table($('sigBaseline'), ['Модель', 'η', 'Лимит', 'Первая эпоха со 100%', 'Эпох', 'Причина остановки'], [
     ['ЛР3 · ступень', formatNumber(lab3.settings.eta), lab3.settings.maxEpochs, lab3.firstPerfectEpoch ?? 'Не достигнуто',
@@ -194,7 +196,9 @@ export function initLab4(subscript) {
     $('sigResults').querySelectorAll('details').forEach(section => {
       section.open = !section.querySelector('#sigSteps');
     });
-    $('sigCursor').oninput = $('mseChart').onpointerdown = null;
+    $('sigCursor').oninput = $('mseChart').onpointerdown = $('mseChart').onpointermove = null;
+    $('sigSample').onchange = null;
+    $('sigSample').replaceChildren();
     $('sigBack').onclick = $('sigNext').onclick = null;
     for (const element of $('sigResults').querySelectorAll('.table-wrap, #mseChart, #sigWeights')) {
       element.replaceChildren();

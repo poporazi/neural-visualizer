@@ -97,6 +97,13 @@
               <p>Числа под столбцами обозначают эпохи. Одна эпоха — проход по всем наборам входов. Обучение завершается после прохода без ошибок или по лимиту.</p>
             </section>
             <section class="card detail-card">
+              <div class="section-heading"><div><p class="eyebrow">ДИНАМИКА</p><h2>Ошибки по эпохам</h2></div></div>
+              <svg id="errorLine" class="learning-chart" role="img"></svg>
+              <p>Линия соединяет значения за каждый проход. При остановке по лимиту последняя точка может остаться выше нуля.</p>
+            </section>
+          </div>
+          <div>
+            <section class="card detail-card">
               <div class="section-heading"><div><p class="eyebrow">РЕЗУЛЬТАТ</p><h2>Итоговые веса</h2></div></div>
               <div id="finalWeights"></div>
               <p id="initialWeights" hidden></p>
@@ -185,6 +192,16 @@
               <output id="sigPoint" for="sigCursor"></output>
               <p id="sigLegend"></p>
             </section>
+            <section class="card detail-card">
+              <div class="section-heading"><div><p class="eyebrow">АКТИВАЦИЯ</p><h2>Сигмоида и касательная</h2></div>
+                <label class="sample-choice">Входы <select id="sigSample"></select></label>
+              </div>
+              <svg id="activationPlot" class="learning-chart" role="img"></svg>
+              <output id="slopeInfo"></output>
+              <p>Пунктир — касательная с наклоном y(1 − y). MSE учитывает все наборы, а точка на сигмоиде показывает выход выбранного набора в конце эпохи.</p>
+            </section>
+          </div>
+          <div>
             <section class="card detail-card">
               <div class="section-heading"><div><p class="eyebrow">РЕЗУЛЬТАТ</p><h2>Итоговая MSE</h2></div></div>
               <strong id="sigMse"></strong>
