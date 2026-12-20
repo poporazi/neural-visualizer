@@ -105,3 +105,14 @@
   #mseChart{font-size:15px}
   #sigmoid .field-heading{white-space:normal}
 }
+
+.learning-chart{display:block;width:100%;margin:12px 0;font:13px var(--mono);fill:#526074}
+#sigResults .workspace-grid,#trainResults .workspace-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}
+.sample-choice{font-size:11px;color:#536074}
+.sample-choice select{padding:6px;border:1px solid #dfe4ed;border-radius:6px;background:white;font:12px var(--mono)}
+#slopeInfo{display:block;font:11px/1.6 var(--mono);color:#4354b7}
+#mseChart{touch-action:pan-y}
+@media(max-width:850px){
+  #sigResults .workspace-grid,#trainResults .workspace-grid{grid-template-columns:1fr}
+  .learning-chart{font-size:15px}
+}

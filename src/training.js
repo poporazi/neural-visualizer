@@ -201,11 +201,8 @@ export function* lab4Epochs(config) {
     const mse = squaredError / samples.length;
     if (!mismatches && firstPerfectEpoch === null) firstPerfectEpoch = epoch;
     const stopReason = mse < mseStop ? 'converged' : epoch === maxEpochs ? 'limit' : null;
-    const entry = { epoch, mse, mismatches };
-    if (stopReason || epoch % interval === 0) {
-      entry.weights = [...weights];
-      entry.bias = bias;
-    }
+    const entry = { epoch, mse, mismatches, weights: [...weights], bias,
+      includeInTable: Boolean(stopReason) || epoch % interval === 0 };
     if (stopReason) {
       const { settings: baseline, epochs, firstPerfectEpoch: firstPerfect, stopReason: reason } =
         trainLab3({ functionId: settings.functionId, inputCount });
@@ -222,8 +219,8 @@ export function* lab4Progress(config) {
   const tableHistory = [];
   for (const entry of lab4Epochs(config)) {
     const { epoch, mse, mismatches, weights, bias } = entry;
-    history.push({ epoch, mse, mismatches });
-    if (weights) tableHistory.push({ epoch, mse, mismatches, weights, bias });
+    history.push({ epoch, mse, mismatches, weights, bias });
+    if (entry.includeInTable) tableHistory.push(history.at(-1));
     if (entry.stopReason) return { ...entry, epochs: epoch, history, tableHistory };
     yield epoch;
   }
@@ -234,4 +231,9 @@ export function trainLab4(config) {
   let progress;
   do { progress = run.next(); } while (!progress.done);
   return progress.value;
+}
+
+export function activationAt(snapshot, inputs) {
+  const { sum, output } = forward(inputs, snapshot.weights, snapshot.bias);
+  return { sum, output, slope: Sigmoid.derivativeFromOutput(output) };
 }
